@@ -20,7 +20,17 @@ export type RuleId =
   | 'BY-003'
   | 'BY-004'
   | 'BY-005'
-  | 'BY-006';
+  | 'BY-006'
+  | 'BY-007'
+  | 'BY-008'
+  | 'BY-009'
+  | 'BY-010'
+  | 'BY-011'
+  | 'BY-012'
+  | 'BY-013'
+  | 'BY-014'
+  | 'BY-015'
+  | 'BY-016';
 
 export type WorkflowPermissionLevel = 'read' | 'write' | 'none';
 
@@ -84,6 +94,16 @@ export interface ParsedJob {
   name?: string;
   runsOn?: string | string[];
   needs: string[];
+  uses?: string;
+  usesRange?: SourceRange;
+  withParams?: Record<string, ScalarWithRange<string | boolean | number>>;
+  withRange?: SourceRange;
+  secretsMode?: 'inherit' | 'map' | 'none';
+  secretsRange?: SourceRange;
+  secretsParams?: Record<string, ScalarWithRange<string>>;
+  strategyMatrix?: Record<string, unknown[]>;
+  matrixFanoutCount?: number;
+  strategyRange?: SourceRange;
   permissions: WorkflowPermissions;
   env: Record<string, ScalarWithRange<string>>;
   ifCondition?: string;
@@ -102,6 +122,8 @@ export interface ParsedWorkflow {
   name?: string;
   triggers: WorkflowTrigger[];
   onRange?: SourceRange;
+  isReusableWorkflow?: boolean;
+  workflowRunTargets?: string[];
   permissions: WorkflowPermissions;
   env: Record<string, ScalarWithRange<string>>;
   jobs: ParsedJob[];
@@ -281,7 +303,28 @@ export interface AnalysisResult {
   summary: AnalysisSummary;
 }
 
+export interface RulePolicyOverride {
+  enabled?: boolean;
+  severity?: Severity;
+}
+
+export interface PolicyPack {
+  id: string;
+  name: string;
+  version: 1;
+  rules: Partial<Record<RuleId, RulePolicyOverride>>;
+  updatedAt?: string;
+}
+
+export interface PolicyValidationResult {
+  valid: boolean;
+  errors: string[];
+  policy?: PolicyPack;
+}
+
 export interface AnalyzeOptions {
   /** Artifact URI used in SARIF output and unified diff headers */
   filename?: string;
+  /** Optional custom policy pack for rule toggles and severity overrides */
+  policy?: PolicyPack;
 }

@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import type { WorkflowPreset } from '@/presets';
+import type { WorkflowFixture, WorkflowPreset } from '@/presets';
 import type { AnalysisSummary, HardeningPatch } from '@/workers/client';
 
 export interface WorkbenchHeaderProps {
   presets: WorkflowPreset[];
-  activePresetId: WorkflowPreset['id'] | 'custom';
-  onSelectPreset: (id: WorkflowPreset['id']) => void;
+  v2Fixtures: WorkflowFixture[];
+  activePresetId: WorkflowPreset['id'] | WorkflowFixture['id'] | 'custom';
+  onSelectPreset: (id: WorkflowPreset['id'] | WorkflowFixture['id']) => void;
   summary: AnalysisSummary | null;
   patch: HardeningPatch | null;
   parseErrorCount?: number;
@@ -15,6 +16,13 @@ export interface WorkbenchHeaderProps {
   durationMs: number | null;
   onAutoHarden: () => void;
   onExportSarif: () => void;
+  onCopyShareLink: () => void;
+  shareStatus?: string | null;
+  onOpenGitHubLoader: () => void;
+  onOpenPolicyModal: () => void;
+  policyOverrideCount?: number;
+  onCopyPrComment: () => void;
+  prCopyStatus?: string | null;
   drawerOpen: boolean;
   onToggleDrawer: () => void;
 }
@@ -29,6 +37,7 @@ const BLAST_BADGE_STYLES: Record<AnalysisSummary['blastRadius'], string> = {
 
 export function WorkbenchHeader({
   presets,
+  v2Fixtures,
   activePresetId,
   onSelectPreset,
   summary,
@@ -38,6 +47,13 @@ export function WorkbenchHeader({
   durationMs,
   onAutoHarden,
   onExportSarif,
+  onCopyShareLink,
+  shareStatus,
+  onOpenGitHubLoader,
+  onOpenPolicyModal,
+  policyOverrideCount = 0,
+  onCopyPrComment,
+  prCopyStatus,
   drawerOpen,
   onToggleDrawer,
 }: WorkbenchHeaderProps) {
@@ -96,19 +112,28 @@ export function WorkbenchHeader({
             onChange={(e) => {
               const val = e.target.value;
               if (val !== 'custom') {
-                onSelectPreset(val as WorkflowPreset['id']);
+                onSelectPreset(val as WorkflowPreset['id'] | WorkflowFixture['id']);
               }
             }}
-            className="h-8 w-full max-w-[260px] truncate border border-zinc-800 bg-[#111113] px-2 font-mono text-xs text-zinc-100 outline-none transition-colors duration-150 hover:border-zinc-700 focus:border-zinc-500 xl:max-w-[280px] 2xl:max-w-[360px]"
+            className="h-8 w-full max-w-[210px] truncate border border-zinc-800 bg-[#111113] px-2 font-mono text-xs text-zinc-100 outline-none transition-colors duration-150 hover:border-zinc-700 focus:border-zinc-500 xl:max-w-[230px] 2xl:max-w-[300px]"
           >
             {activePresetId === 'custom' && (
               <option value="custom">Custom Workflow (Modified)</option>
             )}
-            {presets.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.name}: {preset.tagline}
-              </option>
-            ))}
+            <optgroup label="Core Scenarios">
+              {presets.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name}: {preset.tagline}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="V2 Fixture Library">
+              {v2Fixtures.map((fixture) => (
+                <option key={fixture.id} value={fixture.id}>
+                  {fixture.name}: {fixture.tagline}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
       </div>
@@ -152,6 +177,47 @@ export function WorkbenchHeader({
             {durationMs.toFixed(1)}ms
           </span>
         )}
+
+        {/* GitHub Loader */}
+        <button
+          type="button"
+          onClick={onOpenGitHubLoader}
+          title="Load workflow from public GitHub repo"
+          className="h-8 shrink-0 whitespace-nowrap border border-zinc-800 bg-[#111113] px-2 font-mono text-[11px] uppercase tracking-wider text-zinc-200 transition-colors duration-150 hover:border-zinc-600 hover:bg-zinc-900"
+        >
+          GitHub
+        </button>
+
+        {/* Policy Pack */}
+        <button
+          type="button"
+          onClick={onOpenPolicyModal}
+          title="Configure local rule toggles & severity overrides"
+          className="h-8 shrink-0 whitespace-nowrap border border-zinc-800 bg-[#111113] px-2 font-mono text-[11px] uppercase tracking-wider text-zinc-200 transition-colors duration-150 hover:border-zinc-600 hover:bg-zinc-900"
+        >
+          Policy{policyOverrideCount > 0 ? ` (${policyOverrideCount})` : ''}
+        </button>
+
+        {/* Share Link */}
+        <button
+          type="button"
+          onClick={onCopyShareLink}
+          title="Copy compressed shareable URL"
+          className="h-8 shrink-0 whitespace-nowrap border border-zinc-800 bg-[#111113] px-2 font-mono text-[11px] uppercase tracking-wider text-zinc-200 transition-colors duration-150 hover:border-zinc-600 hover:bg-zinc-900"
+        >
+          {shareStatus ?? 'Share'}
+        </button>
+
+        {/* Copy PR Review Comment */}
+        <button
+          type="button"
+          disabled={!summary || isAnalyzing}
+          onClick={onCopyPrComment}
+          title="Copy Markdown PR review comment"
+          className="h-8 shrink-0 whitespace-nowrap border border-zinc-800 bg-[#111113] px-2 font-mono text-[11px] uppercase tracking-wider text-zinc-200 transition-colors duration-150 hover:border-zinc-600 hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {prCopyStatus ?? 'PR MD'}
+        </button>
 
         {/* Drawer Toggle */}
         <button

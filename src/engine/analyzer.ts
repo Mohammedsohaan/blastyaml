@@ -1,5 +1,6 @@
 import { parseDocument } from 'yaml';
 import { parseWorkflow } from './parser';
+import { applyPolicyToFindings } from './policy';
 import { evaluateRules, RULE_DEFINITIONS } from './rules';
 import type {
   AnalysisResult,
@@ -112,15 +113,24 @@ function buildDagAndAttackPaths(
   const jobIds = new Set(workflow.jobs.map((j) => j.id));
   for (const job of workflow.jobs) {
     const jobNodeId = `job:${job.id}`;
+    const runnerText = Array.isArray(job.runsOn)
+      ? job.runsOn.join(', ')
+      : job.runsOn ?? (job.uses ? 'reusable workflow' : 'ubuntu-latest');
+    const matrixTag =
+      job.matrixFanoutCount && job.matrixFanoutCount > 1
+        ? ` · matrix ×${job.matrixFanoutCount}`
+        : '';
+    const reusableTag = job.uses ? ` · ${job.uses.split('@')[0]}` : '';
     addNode({
       id: jobNodeId,
       type: 'job',
       label: job.name ?? job.id,
-      subtitle: Array.isArray(job.runsOn)
-        ? job.runsOn.join(', ')
-        : job.runsOn ?? 'ubuntu-latest',
+      subtitle: `${runnerText}${matrixTag}${reusableTag}`,
       jobId: job.id,
-      riskScore: job.secretsReferenced.length > 0 ? 25 : 10,
+      riskScore:
+        job.secretsReferenced.length > 0 || job.secretsMode === 'inherit'
+          ? 25
+          : 10,
       tainted: false,
       range: job.range,
     });
@@ -204,7 +214,7 @@ function buildDagAndAttackPaths(
       sinkKind = 'shell';
       sinkLabel = 'Shell Command Execution';
       sinkDetail = `Bash injection via ${finding.evidence}`;
-    } else if (finding.ruleId === 'BY-001') {
+    } else if (finding.ruleId === 'BY-001' || finding.ruleId === 'BY-008') {
       sinkKind =
         job && job.secretsReferenced.length > 0 ? 'secrets' : 'privilege';
       sinkLabel =
@@ -212,13 +222,15 @@ function buildDagAndAttackPaths(
           ? `Secrets (${job.secretsReferenced.join(', ')})`
           : 'Privileged Base Context';
       sinkDetail = 'Untrusted PR code executes with base repo secrets/token';
-    } else if (finding.ruleId === 'BY-003') {
+    } else if (finding.ruleId === 'BY-003' || finding.ruleId === 'BY-007') {
       sinkKind =
         job && job.secretsReferenced.length > 0 ? 'secrets' : 'supply-chain';
       sinkLabel =
         job && job.secretsReferenced.length > 0
           ? `Secrets (${job.secretsReferenced.join(', ')})`
-          : 'Mutable Action Execution';
+          : job?.uses
+            ? 'Unpinned Reusable Workflow'
+            : 'Mutable Action Execution';
       sinkDetail = `Unpinned ref ${finding.evidence}`;
     } else if (finding.ruleId === 'BY-006') {
       sinkKind = 'ai-agent';
@@ -228,6 +240,34 @@ function buildDagAndAttackPaths(
       sinkKind = 'git-token';
       sinkLabel = 'Persisted .git/config Token';
       sinkDetail = 'GITHUB_TOKEN remains readable on disk';
+    } else if (finding.ruleId === 'BY-010') {
+      sinkKind = 'secrets-inherit';
+      sinkLabel = 'All Repository Secrets Exposed';
+      sinkDetail = finding.evidence;
+    } else if (finding.ruleId === 'BY-011') {
+      sinkKind = 'secret-run';
+      sinkLabel = 'Secret Exposed in Shell Run';
+      sinkDetail = finding.evidence;
+    } else if (finding.ruleId === 'BY-012') {
+      sinkKind = 'artifact-poisoning';
+      sinkLabel = 'Poisoned Artifact / Head Consumption';
+      sinkDetail = finding.evidence;
+    } else if (finding.ruleId === 'BY-013') {
+      sinkKind = 'self-hosted';
+      sinkLabel = 'Self-Hosted Runner RCE';
+      sinkDetail = finding.evidence;
+    } else if (finding.ruleId === 'BY-014') {
+      sinkKind = 'github-env';
+      sinkLabel = 'GITHUB_ENV / GITHUB_PATH Hijack';
+      sinkDetail = finding.evidence;
+    } else if (finding.ruleId === 'BY-015') {
+      sinkKind = 'harden-runner';
+      sinkLabel = 'Unmonitored Egress';
+      sinkDetail = finding.evidence;
+    } else if (finding.ruleId === 'BY-016') {
+      sinkKind = 'static-cloud';
+      sinkLabel = 'Long-Lived Cloud Keys';
+      sinkDetail = finding.evidence;
     }
 
     const sinkNodeId = `sink:${job?.id ?? 'workflow'}:${sinkKind}`;
@@ -376,6 +416,29 @@ function buildDagAndAttackPaths(
       nodes: pathNodes,
       edgeIds: pathEdgeIds,
     });
+  }
+
+  // 4. Propagate taint downstream across needs: job dependency edges
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const edge of edges) {
+      if (edge.type !== 'depends_on') continue;
+      const srcNode = nodeMap.get(edge.source);
+      const dstNode = nodeMap.get(edge.target);
+      if (srcNode?.tainted && dstNode) {
+        if (!edge.tainted) {
+          edge.tainted = true;
+          changed = true;
+        }
+        if (!dstNode.tainted) {
+          dstNode.tainted = true;
+          dstNode.severity = maxSeverity(dstNode.severity, srcNode.severity);
+          dstNode.riskScore = Math.max(dstNode.riskScore, srcNode.riskScore);
+          changed = true;
+        }
+      }
+    }
   }
 
   return { nodes, edges, attackPaths };
@@ -769,7 +832,10 @@ export function analyzeWorkflow(
   const filename = options.filename ?? '.github/workflows/workflow.yml';
   const workflow = parseWorkflow(rawYaml);
 
-  const findings = evaluateRules(workflow).sort((a, b) => {
+  const findings = applyPolicyToFindings(
+    evaluateRules(workflow),
+    options.policy,
+  ).sort((a, b) => {
     const sevDiff = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
     if (sevDiff !== 0) return sevDiff;
     return a.range.start.line - b.range.start.line;

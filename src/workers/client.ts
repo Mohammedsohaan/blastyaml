@@ -10,6 +10,17 @@ import {
 export { AnalysisCancelledError, isAnalysisCancelledError };
 export type { AnalyzeSuccessPayload, WorkerRequest, WorkerResponse };
 
+export {
+  POLICY_STORAGE_KEY,
+  createDefaultPolicyPack,
+  loadPolicyPack,
+  resetPolicyPack,
+  savePolicyPack,
+  validatePolicyPack,
+  type StorageLike,
+} from '../engine/policy';
+export { RULE_DEFINITIONS } from '../engine/rules';
+
 export type {
   AnalysisResult,
   AnalysisSummary,
@@ -28,7 +39,10 @@ export type {
   ParsedStep,
   ParsedWorkflow,
   PatchEdit,
+  PolicyPack,
+  PolicyValidationResult,
   RuleId,
+  RulePolicyOverride,
   SarifLog,
   Severity,
   SourcePosition,

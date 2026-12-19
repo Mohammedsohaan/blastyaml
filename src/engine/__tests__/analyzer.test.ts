@@ -296,7 +296,7 @@ jobs:
       expect(result.sarif.version).toBe('2.1.0');
       expect(result.sarif.$schema).toContain('sarif-schema-2.1.0.json');
       expect(result.sarif.runs[0].tool.driver.name).toBe('BlastYAML');
-      expect(result.sarif.runs[0].tool.driver.rules).toHaveLength(6);
+      expect(result.sarif.runs[0].tool.driver.rules).toHaveLength(16);
       expect(result.sarif.runs[0].results.length).toBe(result.findings.length);
 
       for (const res of result.sarif.runs[0].results) {

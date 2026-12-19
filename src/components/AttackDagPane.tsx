@@ -13,6 +13,13 @@ import type {
 
 gsap.registerPlugin(useGSAP);
 
+export interface HardenedDagPreview {
+  nodes: DagNode[];
+  edges: DagEdge[];
+  attackPaths: AttackPath[];
+  findings: Finding[];
+}
+
 export interface AttackDagPaneProps {
   nodes: DagNode[];
   edges: DagEdge[];
@@ -20,6 +27,7 @@ export interface AttackDagPaneProps {
   findings: Finding[];
   selectedFinding: Finding | null;
   onSelectFinding: (finding: Finding | null) => void;
+  hardenedPreview?: HardenedDagPreview | null;
 }
 
 const NODE_W = 228;
@@ -68,12 +76,35 @@ export function AttackDagPane({
   findings,
   selectedFinding,
   onSelectFinding,
+  hardenedPreview = null,
 }: AttackDagPaneProps) {
   const svgWrapRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [viewMode, setViewMode] = useState<'before' | 'after'>('before');
+  const effectiveViewMode =
+    viewMode === 'after' && hardenedPreview ? 'after' : 'before';
+
+  const displayNodes =
+    effectiveViewMode === 'after' && hardenedPreview
+      ? hardenedPreview.nodes
+      : nodes;
+  const displayEdges =
+    effectiveViewMode === 'after' && hardenedPreview
+      ? hardenedPreview.edges
+      : edges;
+  const displayAttackPaths =
+    effectiveViewMode === 'after' && hardenedPreview
+      ? hardenedPreview.attackPaths
+      : attackPaths;
+  const displayFindings =
+    effectiveViewMode === 'after' && hardenedPreview
+      ? hardenedPreview.findings
+      : findings;
+
   const graphKey = useMemo(
-    () => `${nodes.map((n) => n.id).join('|')}::${edges.length}`,
-    [nodes, edges.length],
+    () =>
+      `${effectiveViewMode}::${displayNodes.map((n) => n.id).join('|')}::${displayEdges.length}`,
+    [effectiveViewMode, displayNodes, displayEdges.length],
   );
   const [panState, setPanState] = useState<{
     key: string;
@@ -99,11 +130,12 @@ export function AttackDagPane({
   });
 
   const activeAttackPath = useMemo(() => {
-    if (!selectedFinding) return null;
+    if (!selectedFinding || effectiveViewMode === 'after') return null;
     return (
-      attackPaths.find((ap) => ap.findingId === selectedFinding.id) ?? null
+      displayAttackPaths.find((ap) => ap.findingId === selectedFinding.id) ??
+      null
     );
-  }, [attackPaths, selectedFinding]);
+  }, [displayAttackPaths, selectedFinding, effectiveViewMode]);
 
   const activeNodeSet = useMemo(() => {
     if (!activeAttackPath) return null;
@@ -116,7 +148,7 @@ export function AttackDagPane({
   }, [activeAttackPath]);
 
   const layout = useMemo(() => {
-    if (nodes.length === 0) {
+    if (displayNodes.length === 0) {
       return {
         positionedNodes: [] as PositionedNode[],
         positionedEdges: [] as PositionedEdge[],
@@ -138,12 +170,12 @@ export function AttackDagPane({
     g.setDefaultEdgeLabel(() => ({}));
 
     const nodeIds = new Set<string>();
-    for (const node of nodes) {
+    for (const node of displayNodes) {
       nodeIds.add(node.id);
       g.setNode(node.id, { width: NODE_W, height: NODE_H });
     }
 
-    const validEdges = edges.filter(
+    const validEdges = displayEdges.filter(
       (e) => nodeIds.has(e.source) && nodeIds.has(e.target),
     );
     for (const edge of validEdges) {
@@ -158,7 +190,7 @@ export function AttackDagPane({
     let maxX = Number.NEGATIVE_INFINITY;
     let maxY = Number.NEGATIVE_INFINITY;
 
-    for (const node of nodes) {
+    for (const node of displayNodes) {
       const n = g.node(node.id);
       if (!n) continue;
       const topLeftX = n.x - NODE_W / 2;
@@ -213,7 +245,7 @@ export function AttackDagPane({
       width: Math.max(boxWidth, 320),
       height: Math.max(boxHeight, 200),
     };
-  }, [nodes, edges]);
+  }, [displayNodes, displayEdges]);
 
   const pulseSignature = useMemo(() => {
     const activeIds = activeEdgeSet
@@ -258,12 +290,13 @@ export function AttackDagPane({
   );
 
   const handleNodeClick = (node: DagNode) => {
+    if (effectiveViewMode === 'after') return;
     // Match the highest-severity finding linked to this node or attack path
-    const matchingPath = attackPaths.find((ap) =>
+    const matchingPath = displayAttackPaths.find((ap) =>
       ap.nodes.some((n) => n.nodeId === node.id),
     );
     if (matchingPath) {
-      const targetFinding = findings.find(
+      const targetFinding = displayFindings.find(
         (f) => f.id === matchingPath.findingId,
       );
       if (targetFinding) {
@@ -274,11 +307,11 @@ export function AttackDagPane({
 
     if (node.jobId !== undefined) {
       const byStepOrJob =
-        findings.find(
+        displayFindings.find(
           (f) =>
             f.jobId === node.jobId &&
             (node.stepIndex === undefined || f.stepIndex === node.stepIndex),
-        ) ?? findings.find((f) => f.jobId === node.jobId);
+        ) ?? displayFindings.find((f) => f.jobId === node.jobId);
       if (byStepOrJob) {
         onSelectFinding(byStepOrJob);
       }
@@ -287,8 +320,8 @@ export function AttackDagPane({
 
   const pathPills = useMemo(() => {
     const counts = new Map<string, number>();
-    const items = attackPaths.map((ap) => {
-      const finding = findings.find((f) => f.id === ap.findingId) ?? null;
+    const items = displayAttackPaths.map((ap) => {
+      const finding = displayFindings.find((f) => f.id === ap.findingId) ?? null;
       const key = finding?.ruleId ?? ap.title;
       counts.set(key, (counts.get(key) ?? 0) + 1);
       return { ap, finding, key };
@@ -305,7 +338,7 @@ export function AttackDagPane({
         : ap.title;
       return { ap, finding, label, tooltip };
     });
-  }, [attackPaths, findings]);
+  }, [displayAttackPaths, displayFindings]);
 
   const resetViewport = () => {
     setZoom(1);
@@ -323,11 +356,47 @@ export function AttackDagPane({
           <span className="shrink-0 uppercase tracking-wider text-zinc-200">
             ATTACK DAG
           </span>
+          {hardenedPreview && (
+            <>
+              <span className="text-zinc-700">|</span>
+              <div
+                role="group"
+                aria-label="DAG comparison view"
+                className="flex shrink-0 items-center border border-zinc-800 bg-[#09090b]"
+              >
+                <button
+                  type="button"
+                  onClick={() => setViewMode('before')}
+                  className={`px-1.5 py-0.5 text-[10px] uppercase transition-colors ${
+                    effectiveViewMode === 'before'
+                      ? 'bg-red-950/70 text-red-200'
+                      : 'text-zinc-500 hover:text-zinc-200'
+                  }`}
+                >
+                  Before
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectFinding(null);
+                    setViewMode('after');
+                  }}
+                  className={`border-l border-zinc-800 px-1.5 py-0.5 text-[10px] uppercase transition-colors ${
+                    effectiveViewMode === 'after'
+                      ? 'bg-emerald-950/70 text-emerald-300'
+                      : 'text-zinc-500 hover:text-zinc-200'
+                  }`}
+                >
+                  After ({hardenedPreview.findings.length})
+                </button>
+              </div>
+            </>
+          )}
           <span className="text-zinc-700">|</span>
           <span className="shrink-0 tabular-nums">
-            {nodes.length}N · {edges.length}E
+            {displayNodes.length}N · {displayEdges.length}E
           </span>
-          {attackPaths.length > 0 && (
+          {displayAttackPaths.length > 0 && (
             <>
               <span className="text-zinc-700">|</span>
               <button
@@ -339,7 +408,7 @@ export function AttackDagPane({
                     : 'border-zinc-800 bg-[#09090b] text-zinc-400 hover:border-zinc-600'
                 }`}
               >
-                ALL ({attackPaths.length})
+                ALL ({displayAttackPaths.length})
               </button>
               {pathPills.slice(0, 6).map(({ ap, finding, label, tooltip }) => {
                 const isActive = selectedFinding?.id === ap.findingId;
@@ -439,7 +508,7 @@ export function AttackDagPane({
           backgroundSize: '20px 20px',
         }}
       >
-        {nodes.length === 0 ? (
+        {displayNodes.length === 0 ? (
           <div className="flex h-full items-center justify-center p-8 font-mono text-xs text-zinc-500">
             No workflow jobs detected. Load a preset or define triggers and jobs in YAML.
           </div>
@@ -518,18 +587,24 @@ export function AttackDagPane({
                   : true;
                 const isCritical = node.severity === 'critical';
                 const isSink = node.type === 'sink';
+                const isHardenedClean =
+                  effectiveViewMode === 'after' && !node.tainted;
                 const borderColor = node.tainted
                   ? isCritical || isSink
                     ? '#ef4444'
                     : '#f59e0b'
-                  : '#27272a';
+                  : isHardenedClean
+                    ? '#065f46'
+                    : '#27272a';
                 const accentBar = node.tainted
                   ? isCritical || isSink
                     ? '#ef4444'
                     : '#f59e0b'
-                  : node.type === 'trigger'
-                    ? '#52525b'
-                    : '#3f3f46';
+                  : isHardenedClean
+                    ? '#10b981'
+                    : node.type === 'trigger'
+                      ? '#52525b'
+                      : '#3f3f46';
 
                 return (
                   <g

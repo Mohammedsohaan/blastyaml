@@ -12,10 +12,36 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
+const SITE_URL = 'https://blastyaml.sohaan-dev.workers.dev';
+const OG_TITLE = 'BlastYAML | GitHub Actions Attack & Blast-Radius Simulator';
+const OG_DESCRIPTION =
+  'Zero-backend static AST analyzer, taint-path visualizer, deterministic YAML patcher, and SARIF 2.1.0 exporter for GitHub Actions workflows.';
+
 export const metadata: Metadata = {
-  title: 'BlastYAML | GitHub Actions Attack & Blast-Radius Simulator',
-  description:
-    'Zero-backend static AST analyzer, taint-path visualizer, deterministic YAML patcher, and SARIF 2.1.0 exporter for GitHub Actions workflows.',
+  metadataBase: new URL(SITE_URL),
+  title: OG_TITLE,
+  description: OG_DESCRIPTION,
+  openGraph: {
+    title: OG_TITLE,
+    description: OG_DESCRIPTION,
+    url: SITE_URL,
+    siteName: 'BlastYAML',
+    type: 'website',
+    images: [
+      {
+        url: `${SITE_URL}/og-preview.png`,
+        width: 1440,
+        height: 900,
+        alt: 'BlastYAML attack path DAG and hardening diff workbench',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: OG_TITLE,
+    description: OG_DESCRIPTION,
+    images: [`${SITE_URL}/og-preview.png`],
+  },
 };
 
 export default function RootLayout({

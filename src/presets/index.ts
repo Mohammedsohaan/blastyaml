@@ -269,3 +269,9 @@ export const PRESETS_BY_ID: Record<WorkflowPreset['id'], WorkflowPreset> =
   Object.fromEntries(
     WORKFLOW_PRESETS.map((preset) => [preset.id, preset]),
   ) as Record<WorkflowPreset['id'], WorkflowPreset>;
+
+export {
+  V2_FIXTURE_LIBRARY,
+  V2_FIXTURES_BY_ID,
+  type WorkflowFixture,
+} from './fixtures';

@@ -115,6 +115,175 @@ export const RULE_DEFINITIONS: Record<RuleId, SarifReportingDescriptor> = {
       'security-severity': '9.1',
     },
   },
+  'BY-007': {
+    id: 'BY-007',
+    name: 'UnpinnedThirdPartyAction',
+    shortDescription: {
+      text: 'Third-party action or reusable workflow uses mutable tag/branch ref',
+    },
+    fullDescription: {
+      text: 'Third-party actions and reusable workflows referenced by mutable branches (@main, @master) or floating tags (@v1) can be silently retargeted to malicious commits. Pin to an immutable 40-character commit SHA.',
+    },
+    helpUri:
+      'https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#using-third-party-actions',
+    defaultConfiguration: { level: 'error' },
+    properties: {
+      tags: ['security', 'supply-chain', 'github-actions'],
+      'security-severity': '8.2',
+    },
+  },
+  'BY-008': {
+    id: 'BY-008',
+    name: 'PullRequestTargetPwnRequest',
+    shortDescription: {
+      text: 'pull_request_target checks out or fetches untrusted PR head code',
+    },
+    fullDescription: {
+      text: 'Workflows triggered by pull_request_target that check out PR head repositories or fetch PR head refs via gh/git CLI execute untrusted fork code with base-repository secrets and write tokens.',
+    },
+    helpUri:
+      'https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/',
+    defaultConfiguration: { level: 'error' },
+    properties: {
+      tags: ['security', 'github-actions', 'pwn-request'],
+      'security-severity': '9.8',
+    },
+  },
+  'BY-009': {
+    id: 'BY-009',
+    name: 'OverPermissiveWorkflowPermissions',
+    shortDescription: {
+      text: 'Missing or over-permissive GITHUB_TOKEN permissions on privileged workflow',
+    },
+    fullDescription: {
+      text: 'Reusable workflows, workflow_run pipelines, or jobs combining multiple write scopes (such as contents: write with id-token: write or packages: write) violate least privilege and expand compromise blast radius.',
+    },
+    helpUri:
+      'https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication#modifying-the-permissions-for-the-github_token',
+    defaultConfiguration: { level: 'error' },
+    properties: {
+      tags: ['security', 'least-privilege', 'github-actions'],
+      'security-severity': '7.6',
+    },
+  },
+  'BY-010': {
+    id: 'BY-010',
+    name: 'SecretsBlastRadiusExposure',
+    shortDescription: {
+      text: 'toJson(secrets) or secrets: inherit exposes all repository secrets',
+    },
+    fullDescription: {
+      text: 'Serializing the entire secrets context with toJson(secrets) or forwarding all secrets via secrets: inherit violates least privilege and exposes every repository/environment secret to downstream steps or reusable workflows.',
+    },
+    helpUri:
+      'https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions',
+    defaultConfiguration: { level: 'error' },
+    properties: {
+      tags: ['security', 'secrets', 'blast-radius'],
+      'security-severity': '9.0',
+    },
+  },
+  'BY-011': {
+    id: 'BY-011',
+    name: 'SecretInterpolationInRun',
+    shortDescription: {
+      text: 'Direct ${{ secrets.* }} interpolation inside shell run: block',
+    },
+    fullDescription: {
+      text: 'Interpolating ${{ secrets.* }} directly inside a run: script can leak secret values in process arguments, shell xtrace logs, or fail unexpectedly on special characters. Bind secrets via env: instead.',
+    },
+    helpUri:
+      'https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions',
+    defaultConfiguration: { level: 'error' },
+    properties: {
+      tags: ['security', 'secrets', 'github-actions'],
+      'security-severity': '7.4',
+    },
+  },
+  'BY-012': {
+    id: 'BY-012',
+    name: 'UnsafeWorkflowRunOrigin',
+    shortDescription: {
+      text: 'workflow_run consumes untrusted artifacts or PR head without origin checks',
+    },
+    fullDescription: {
+      text: 'Workflows triggered by workflow_run execute with base-repo write tokens and secrets. Downloading artifacts or checking out code from an untrusted fork PR workflow_run without verifying origin/conclusion enables artifact poisoning.',
+    },
+    helpUri:
+      'https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/',
+    defaultConfiguration: { level: 'error' },
+    properties: {
+      tags: ['security', 'artifact-poisoning', 'github-actions'],
+      'security-severity': '8.9',
+    },
+  },
+  'BY-013': {
+    id: 'BY-013',
+    name: 'SelfHostedRunnerExternalTrigger',
+    shortDescription: {
+      text: 'Self-hosted runner exposed to external PRs, comments, or fork events',
+    },
+    fullDescription: {
+      text: 'Running jobs on persistent self-hosted runners for externally triggered events allows untrusted fork contributors to achieve persistent RCE on internal build infrastructure and pivot to lateral network targets.',
+    },
+    helpUri:
+      'https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/about-self-hosted-runners#self-hosted-runner-security',
+    defaultConfiguration: { level: 'error' },
+    properties: {
+      tags: ['security', 'self-hosted', 'rce'],
+      'security-severity': '9.1',
+    },
+  },
+  'BY-014': {
+    id: 'BY-014',
+    name: 'UntrustedGitHubEnvPathWrite',
+    shortDescription: {
+      text: 'Untrusted input written to $GITHUB_ENV or $GITHUB_PATH',
+    },
+    fullDescription: {
+      text: 'Writing attacker-controlled values to $GITHUB_ENV or $GITHUB_PATH allows injecting arbitrary environment variables (such as LD_PRELOAD or NODE_OPTIONS) or hijacking PATH binaries in subsequent steps.',
+    },
+    helpUri:
+      'https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#understanding-the-risk-of-script-injections',
+    defaultConfiguration: { level: 'error' },
+    properties: {
+      tags: ['security', 'injection', 'github-actions'],
+      'security-severity': '9.3',
+    },
+  },
+  'BY-015': {
+    id: 'BY-015',
+    name: 'MissingHardenRunnerAdvisory',
+    shortDescription: {
+      text: 'Advisory: add step-security/harden-runner for egress and runtime telemetry',
+    },
+    fullDescription: {
+      text: 'Jobs executing third-party actions or outbound network/package-publish commands on GitHub-hosted runners benefit from step-security/harden-runner to detect unexpected outbound connections and credential exfiltration.',
+    },
+    helpUri: 'https://github.com/step-security/harden-runner',
+    defaultConfiguration: { level: 'note' },
+    properties: {
+      tags: ['security', 'advisory', 'egress-monitoring'],
+      'security-severity': '3.5',
+    },
+  },
+  'BY-016': {
+    id: 'BY-016',
+    name: 'StaticCloudCredentialsInsteadOfOidc',
+    shortDescription: {
+      text: 'Long-lived static cloud credentials used instead of OIDC federation',
+    },
+    fullDescription: {
+      text: 'Using static cloud secrets (AWS_ACCESS_KEY_ID, AZURE_CREDENTIALS, GCP_SA_KEY) increases credential sprawl and rotation risk. Prefer short-lived OIDC federation with permissions: id-token: write.',
+    },
+    helpUri:
+      'https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect',
+    defaultConfiguration: { level: 'warning' },
+    properties: {
+      tags: ['security', 'oidc', 'cloud-credentials'],
+      'security-severity': '6.8',
+    },
+  },
 };
 
 const EXTERNALLY_TRIGGERED_EVENTS = new Set([
@@ -847,7 +1016,20 @@ function checkBy004(workflow: ParsedWorkflow): Finding[] {
       });
     } else if (jp.mode === 'map') {
       const jobWrites = Object.entries(jp.scopes)
-        .filter(([scope, level]) => level === 'write' && WRITE_SCOPES_FLAGGED.has(scope))
+        .filter(([scope, level]) => {
+          if (level !== 'write' || !WRITE_SCOPES_FLAGGED.has(scope)) {
+            return false;
+          }
+          // Allow id-token: write for OIDC when contents is read-only and trigger is not externally abusable
+          if (
+            scope === 'id-token' &&
+            !hasHighRiskTrigger &&
+            jp.scopes['contents'] !== 'write'
+          ) {
+            return false;
+          }
+          return true;
+        })
         .map(([scope]) => scope);
       if (jobWrites.length > 0) {
         findings.push({
@@ -1202,6 +1384,803 @@ function checkBy006(workflow: ParsedWorkflow): Finding[] {
   return findings;
 }
 
+const FLOATING_VERSION_TAG_REGEX = /^v?\d+(?:\.\d+)?$/i;
+const STATIC_CLOUD_SECRET_REGEX =
+  /^(?:AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AZURE_CREDENTIALS|AZURE_CLIENT_SECRET|GCP_SA_KEY|GOOGLE_CREDENTIALS|GOOGLE_APPLICATION_CREDENTIALS|CLOUDFLARE_API_KEY)$/i;
+const GITHUB_ENV_PATH_WRITE_REGEX =
+  /(?:>>|>|tee\s+(?:-a\s+)?)\s*["']?\$\{?(?:GITHUB_ENV|GITHUB_PATH)\}?["']?/i;
+const NETWORK_OR_PUBLISH_CMD_REGEX =
+  /\b(?:curl|wget|docker\s+push|npm\s+publish|twine\s+upload|gh\s+release|aws\s+s3|gsutil)\b/i;
+
+function isSelfHostedRunner(runsOn: string | string[] | undefined): boolean {
+  if (!runsOn) return false;
+  const list = Array.isArray(runsOn) ? runsOn : [runsOn];
+  return list.some(
+    (item) =>
+      /\bself-hosted\b/i.test(item) || /\$\{\{[\s\S]*?\}\}/.test(item),
+  );
+}
+
+function hasIdTokenWritePermission(
+  wfPerms: WorkflowPermissions,
+  jobPerms: WorkflowPermissions,
+): boolean {
+  const effective = jobPerms.mode !== 'unset' ? jobPerms : wfPerms;
+  if (effective.mode === 'write-all') return true;
+  if (effective.mode === 'map') {
+    return effective.scopes['id-token'] === 'write';
+  }
+  return false;
+}
+
+function checkBy007(workflow: ParsedWorkflow): Finding[] {
+  const findings: Finding[] = [];
+
+  for (const job of workflow.jobs) {
+    // 1. Job-level reusable workflow calls (uses: org/repo/.github/workflows/ci.yml@v1)
+    if (job.uses && job.usesRange) {
+      const uses = job.uses.trim();
+      if (!uses.startsWith('./') && !uses.startsWith('../')) {
+        const atIdx = uses.lastIndexOf('@');
+        const slug = atIdx === -1 ? uses : uses.slice(0, atIdx);
+        const ref = atIdx === -1 ? '' : uses.slice(atIdx + 1);
+        if (!SHA40_REGEX.test(ref)) {
+          findings.push({
+            id: `BY-007:${job.id}:reusable`,
+            ruleId: 'BY-007',
+            title: `Unpinned reusable workflow reference: ${uses}`,
+            severity: 'high',
+            cvssLikeScore: 8.2,
+            cwe: 'CWE-829',
+            description: `Job "${job.id}" calls reusable workflow "${uses}" using a mutable ref ("${ref || 'none'}") instead of an immutable 40-character commit SHA.`,
+            remediation: `Pin "${slug}" to a verified 40-character commit SHA.`,
+            jobId: job.id,
+            range: job.usesRange,
+            evidence: uses,
+          });
+        }
+      }
+    }
+
+    // 2. Step-level third-party actions using mutable branch refs or floating major/minor tags
+    for (const step of job.steps) {
+      if (!step.uses || !step.usesRange) continue;
+      const uses = step.uses.trim();
+      if (
+        uses.startsWith('./') ||
+        uses.startsWith('../') ||
+        uses.startsWith('docker://')
+      ) {
+        continue;
+      }
+      const atIdx = uses.lastIndexOf('@');
+      const slug = atIdx === -1 ? uses : uses.slice(0, atIdx);
+      const ref = atIdx === -1 ? '' : uses.slice(atIdx + 1);
+      if (SHA40_REGEX.test(ref)) continue;
+
+      const lowerSlug = slug.toLowerCase();
+      if (lowerSlug.startsWith('actions/') || lowerSlug.startsWith('github/')) {
+        continue;
+      }
+
+      const isMutableBranch = MUTABLE_BRANCH_REFS.has(ref.toLowerCase());
+      const isFloatingTag = FLOATING_VERSION_TAG_REGEX.test(ref);
+      if (!isMutableBranch && !isFloatingTag && ref !== '') {
+        continue;
+      }
+
+      findings.push({
+        id: `BY-007:${job.id}:${step.index}`,
+        ruleId: 'BY-007',
+        title: `Unpinned third-party action (${ref || 'no ref'}): ${uses}`,
+        severity: isMutableBranch ? 'critical' : 'high',
+        cvssLikeScore: isMutableBranch ? 9.0 : 8.2,
+        cwe: 'CWE-829',
+        description: `Third-party action "${uses}" is pinned to a mutable ${isMutableBranch ? 'branch' : 'floating tag'} ("${ref || 'none'}"), exposing the workflow to upstream tag/branch hijacking.`,
+        remediation: `Resolve "${slug}" to an immutable 40-character commit SHA.`,
+        jobId: job.id,
+        stepIndex: step.index,
+        range: step.usesRange,
+        evidence: uses,
+      });
+    }
+  }
+
+  return findings;
+}
+
+function checkBy008(workflow: ParsedWorkflow): Finding[] {
+  const findings: Finding[] = [];
+  const prtTrigger = workflow.triggers.find(
+    (t) => t.event === 'pull_request_target',
+  );
+  if (!prtTrigger) return findings;
+
+  const rawStart = prtTrigger.range.start.offset;
+  const trigStart =
+    workflow.rawYaml[rawStart] === '"' || workflow.rawYaml[rawStart] === "'"
+      ? rawStart + 1
+      : rawStart;
+  const keyLen = 'pull_request_target'.length;
+  const canPatchTrigger =
+    workflow.rawYaml.slice(trigStart, trigStart + keyLen) ===
+    'pull_request_target';
+
+  for (const job of workflow.jobs) {
+    for (const step of job.steps) {
+      let matched = false;
+      let evidence = '';
+      let range = step.range;
+
+      if (isCheckoutStep(step)) {
+        const repoParam = step.withParams['repository'];
+        if (
+          repoParam &&
+          /pull_request\.head\.repo/i.test(String(repoParam.value))
+        ) {
+          matched = true;
+          evidence = `repository: ${String(repoParam.value)}`;
+          range = repoParam.range;
+        }
+      }
+
+      if (!matched && step.run) {
+        const cliMatch = step.run.match(
+          /(?:\bgh\s+pr\s+checkout\b|\bgit\s+fetch\b[^\n]*\bpull\/[^\n]*\/head\b|\bgit\s+checkout\b[^\n]*(?:FETCH_HEAD|pull_request\.head))/i,
+        );
+        if (cliMatch) {
+          matched = true;
+          evidence = cliMatch[0].trim();
+          range = step.runRange ?? step.range;
+        }
+      }
+
+      if (!matched) continue;
+
+      const patchEdits: PatchEdit[] = [];
+      if (canPatchTrigger) {
+        patchEdits.push({
+          id: `patch-by008-${job.id}-${step.index}`,
+          description:
+            'Downgrade pull_request_target trigger to pull_request to prevent pwn-request execution.',
+          startOffset: trigStart,
+          endOffset: trigStart + keyLen,
+          replacementText: 'pull_request',
+          range: {
+            start: prtTrigger.range.start,
+            end: {
+              line: prtTrigger.range.start.line,
+              col: prtTrigger.range.start.col + keyLen,
+              offset: trigStart + keyLen,
+            },
+          },
+        });
+      }
+
+      findings.push({
+        id: `BY-008:${job.id}:${step.index}`,
+        ruleId: 'BY-008',
+        title: 'Pwn-Request: pull_request_target checks out PR head code',
+        severity: 'critical',
+        cvssLikeScore: 9.8,
+        cwe: 'CWE-829',
+        description: `Workflow runs under privileged pull_request_target and fetches/checks out untrusted PR head code (${evidence}) in job "${job.id}".`,
+        remediation:
+          'Switch trigger to pull_request or never check out / execute untrusted PR head code inside pull_request_target.',
+        jobId: job.id,
+        stepIndex: step.index,
+        range,
+        evidence: `on: pull_request_target -> ${evidence}`,
+        patchEdits: patchEdits.length > 0 ? patchEdits : undefined,
+      });
+    }
+  }
+
+  return findings;
+}
+
+function checkBy009(workflow: ParsedWorkflow): Finding[] {
+  const findings: Finding[] = [];
+  const eol = detectEol(workflow.rawYaml);
+  const isPrivilegedTrigger =
+    Boolean(workflow.isReusableWorkflow) ||
+    workflow.triggers.some(
+      (t) => t.event === 'workflow_run' || t.event === 'pull_request_target',
+    );
+  const hasReusableCallJob = workflow.jobs.some((j) => Boolean(j.uses));
+
+  if (
+    workflow.permissions.mode === 'unset' &&
+    (isPrivilegedTrigger || hasReusableCallJob)
+  ) {
+    const anchor = workflow.jobsRange ?? workflow.onRange;
+    const patchEdits: PatchEdit[] = [];
+    if (workflow.jobsRange) {
+      const lineStart = getLineStartOffset(
+        workflow.rawYaml,
+        workflow.jobsRange.start.offset,
+      );
+      patchEdits.push({
+        id: 'patch-by009-wf-insert',
+        description:
+          'Add explicit least-privilege permissions: contents: read.',
+        startOffset: lineStart,
+        endOffset: lineStart,
+        replacementText: `permissions:${eol}  contents: read${eol}${eol}`,
+        range: {
+          start: workflow.jobsRange.start,
+          end: workflow.jobsRange.start,
+        },
+      });
+    }
+
+    findings.push({
+      id: 'BY-009:workflow:missing-permissions',
+      ruleId: 'BY-009',
+      title: 'Privileged/reusable workflow omits explicit permissions: block',
+      severity: 'high',
+      cvssLikeScore: 7.6,
+      cwe: 'CWE-250',
+      description:
+        'Reusable, workflow_run, or pull_request_target workflow lacks an explicit top-level permissions: block.',
+      remediation:
+        'Add top-level "permissions:\\n  contents: read" and grant narrow scopes per job.',
+      range: anchor ?? {
+        start: { line: 1, col: 1, offset: 0 },
+        end: { line: 1, col: 1, offset: 0 },
+      },
+      evidence: 'permissions: omitted on privileged/reusable workflow',
+      patchEdits: patchEdits.length > 0 ? patchEdits : undefined,
+    });
+  }
+
+  for (const job of workflow.jobs) {
+    const jp = job.permissions;
+    if (jp.mode === 'map') {
+      const writes = Object.entries(jp.scopes)
+        .filter(([, level]) => level === 'write')
+        .map(([scope]) => scope);
+      if (writes.length >= 2 && writes.includes('contents')) {
+        findings.push({
+          id: `BY-009:${job.id}:multi-write`,
+          ruleId: 'BY-009',
+          title: `Job "${job.id}" combines multiple write scopes (${writes.join(', ')})`,
+          severity: 'high',
+          cvssLikeScore: 7.6,
+          cwe: 'CWE-250',
+          description: `Job "${job.id}" grants multiple write scopes simultaneously (${writes.map((s) => `${s}: write`).join(', ')}).`,
+          remediation:
+            'Split privileged operations into separate jobs with single-purpose write permissions.',
+          jobId: job.id,
+          range: jp.range ?? job.range,
+          evidence: writes.map((s) => `${s}: write`).join(', '),
+        });
+      }
+    }
+  }
+
+  return findings;
+}
+
+function checkBy010(workflow: ParsedWorkflow): Finding[] {
+  const findings: Finding[] = [];
+  const toJsonSecretsRegex = /\btoJSON\s*\(\s*secrets\s*\)/i;
+
+  for (const job of workflow.jobs) {
+    if (job.secretsMode === 'inherit') {
+      findings.push({
+        id: `BY-010:${job.id}:secrets-inherit`,
+        ruleId: 'BY-010',
+        title: `Reusable workflow job "${job.id}" uses secrets: inherit`,
+        severity: 'critical',
+        cvssLikeScore: 9.0,
+        cwe: 'CWE-200',
+        description: `Job "${job.id}" passes every repository and environment secret to "${job.uses ?? 'reusable workflow'}" via "secrets: inherit".`,
+        remediation:
+          'Replace "secrets: inherit" with explicit individual secret mappings under "secrets:".',
+        jobId: job.id,
+        range: job.secretsRange ?? job.range,
+        evidence: 'secrets: inherit',
+      });
+    }
+
+    for (const [envKey, entry] of Object.entries(job.env)) {
+      if (toJsonSecretsRegex.test(entry.value)) {
+        findings.push({
+          id: `BY-010:${job.id}:job-env:${envKey}`,
+          ruleId: 'BY-010',
+          title: 'toJson(secrets) exposes entire secrets context',
+          severity: 'critical',
+          cvssLikeScore: 9.2,
+          cwe: 'CWE-200',
+          description: `Job "${job.id}" serializes all secrets via toJson(secrets) in env.${envKey}.`,
+          remediation:
+            'Reference only the specific secrets.${NAME} needed instead of toJson(secrets).',
+          jobId: job.id,
+          range: entry.range,
+          evidence: entry.value,
+        });
+      }
+    }
+
+    for (const step of job.steps) {
+      const hitExpr = step.expressions.find((e) =>
+        toJsonSecretsRegex.test(e.expression),
+      );
+      if (hitExpr) {
+        findings.push({
+          id: `BY-010:${job.id}:${step.index}`,
+          ruleId: 'BY-010',
+          title: 'toJson(secrets) exposes entire secrets context',
+          severity: 'critical',
+          cvssLikeScore: 9.2,
+          cwe: 'CWE-200',
+          description: `Step serializes all repository secrets via "${hitExpr.raw}", maximizing secret exfiltration blast radius.`,
+          remediation:
+            'Pass only the exact required secret (e.g. ${{ secrets.API_KEY }}) via env:.',
+          jobId: job.id,
+          stepIndex: step.index,
+          range: hitExpr.range,
+          evidence: hitExpr.raw,
+        });
+      }
+    }
+  }
+
+  return findings;
+}
+
+function checkBy011(workflow: ParsedWorkflow): Finding[] {
+  const findings: Finding[] = [];
+  const eol = detectEol(workflow.rawYaml);
+  const directSecretExpr = /^secrets\.([A-Za-z_][A-Za-z0-9_]*)$/i;
+
+  for (const job of workflow.jobs) {
+    for (const step of job.steps) {
+      const secretRunExprs = step.expressions.filter(
+        (e) =>
+          e.locationKind === 'run' &&
+          /\bsecrets\.[A-Za-z_][A-Za-z0-9_]*\b/i.test(e.expression) &&
+          !/\btoJSON\s*\(\s*secrets\s*\)/i.test(e.expression),
+      );
+      if (secretRunExprs.length === 0) continue;
+
+      const usedEnvNames = new Set<string>([
+        ...Object.keys(workflow.env),
+        ...Object.keys(job.env),
+        ...Object.keys(step.env),
+      ]);
+      const envAssignments: Array<{ envKey: string; rawExpr: string }> = [];
+      const exprToEnvKey = new Map<string, string>();
+      const stepPatchEdits: PatchEdit[] = [];
+
+      for (const expr of secretRunExprs) {
+        const simpleMatch = expr.expression.match(directSecretExpr);
+        if (!simpleMatch) continue;
+        const secretName = simpleMatch[1];
+
+        let envKey = exprToEnvKey.get(expr.raw);
+        if (!envKey) {
+          // Reuse existing step.env key if already bound to the same secret
+          const existingKey = Object.entries(step.env).find(
+            ([, v]) => v.value.trim() === expr.raw,
+          )?.[0];
+          if (existingKey) {
+            envKey = existingKey;
+          } else {
+            let candidate = secretName.toUpperCase();
+            let counter = 2;
+            while (usedEnvNames.has(candidate)) {
+              candidate = `${secretName.toUpperCase()}_${counter}`;
+              counter++;
+            }
+            usedEnvNames.add(candidate);
+            envKey = candidate;
+            envAssignments.push({ envKey, rawExpr: expr.raw });
+          }
+          exprToEnvKey.set(expr.raw, envKey);
+        }
+
+        const start = expr.range.start.offset;
+        const end = expr.range.end.offset;
+        if (workflow.rawYaml.slice(start, end) === expr.raw) {
+          const alreadyDoubleQuoted =
+            start > 0 &&
+            end < workflow.rawYaml.length &&
+            workflow.rawYaml[start - 1] === '"' &&
+            workflow.rawYaml[end] === '"';
+          stepPatchEdits.push({
+            id: `patch-by011-expr-${job.id}-${step.index}-${start}`,
+            description: `Replace inline ${expr.raw} in run: with "$${envKey}".`,
+            startOffset: start,
+            endOffset: end,
+            replacementText: alreadyDoubleQuoted ? `$${envKey}` : `"$${envKey}"`,
+            range: expr.range,
+          });
+        }
+      }
+
+      if (envAssignments.length > 0) {
+        const propIndent = getStepPropertyIndent(step, workflow.rawYaml);
+        const childIndent = `${propIndent}  `;
+        const by002CreatesEnv =
+          !step.envRange &&
+          step.expressions.some((e) => e.locationKind === 'run' && e.isUntrusted);
+
+        if (step.envRange) {
+          const flowEdit = buildFlowMapInsertionEdit(
+            workflow.rawYaml,
+            step.envRange,
+            envAssignments
+              .map((a) => `${a.envKey}: '${a.rawExpr.replace(/'/g, "''")}'`)
+              .join(', '),
+            `patch-by011-env-${job.id}-${step.index}`,
+            'Bind secret values in step env:.',
+          );
+          if (flowEdit) {
+            stepPatchEdits.push(flowEdit);
+          } else {
+            const envInsertOffset = getLastContentLineEndOffset(
+              workflow.rawYaml,
+              step.envRange.end.offset,
+              step.envRange.start.offset,
+            );
+            const lines = envAssignments
+              .map((a) => `${eol}${childIndent}${a.envKey}: ${a.rawExpr}`)
+              .join('');
+            stepPatchEdits.push({
+              id: `patch-by011-env-${job.id}-${step.index}`,
+              description: 'Bind secret values in step env:.',
+              startOffset: envInsertOffset,
+              endOffset: envInsertOffset,
+              replacementText: lines,
+              range: {
+                start: step.envRange.end,
+                end: step.envRange.end,
+              },
+            });
+          }
+        } else {
+          const insertOffset = getLastContentLineEndOffset(
+            workflow.rawYaml,
+            step.range.end.offset,
+            step.range.start.offset,
+          );
+          const envLines = [
+            ...(by002CreatesEnv ? [] : [`${eol}${propIndent}env:`]),
+            ...envAssignments.map(
+              (a) => `${eol}${childIndent}${a.envKey}: ${a.rawExpr}`,
+            ),
+          ].join('');
+          stepPatchEdits.push({
+            id: `patch-by011-env-${job.id}-${step.index}`,
+            description: 'Add step env: block for secret references.',
+            startOffset: insertOffset,
+            endOffset: insertOffset,
+            replacementText: envLines,
+            range: {
+              start: step.range.end,
+              end: step.range.end,
+            },
+          });
+        }
+      }
+
+      secretRunExprs.forEach((expr, idx) => {
+        findings.push({
+          id: `BY-011:${job.id}:${step.index}:${idx}`,
+          ruleId: 'BY-011',
+          title: 'Direct ${{ secrets.* }} interpolation inside run:',
+          severity: 'high',
+          cvssLikeScore: 7.4,
+          cwe: 'CWE-214',
+          description: `Secret expression "${expr.raw}" is interpolated directly in a shell run: block instead of being passed via env:.`,
+          remediation:
+            'Bind the secret in step env: and reference it double-quoted ("$SECRET_NAME") in run:.',
+          jobId: job.id,
+          stepIndex: step.index,
+          range: expr.range,
+          evidence: expr.raw,
+          patchEdits:
+            idx === 0 && stepPatchEdits.length > 0 ? stepPatchEdits : undefined,
+        });
+      });
+    }
+  }
+
+  return findings;
+}
+
+function checkBy012(workflow: ParsedWorkflow): Finding[] {
+  const findings: Finding[] = [];
+  const wrTrigger = workflow.triggers.find((t) => t.event === 'workflow_run');
+  if (!wrTrigger) return findings;
+
+  for (const job of workflow.jobs) {
+    const combinedIf = job.ifCondition ?? '';
+    const hasOriginGuard =
+      /workflow_run\.conclusion/i.test(combinedIf) &&
+      (/workflow_run\.event/i.test(combinedIf) ||
+        /head_repository\.fork/i.test(combinedIf));
+
+    if (hasOriginGuard) continue;
+
+    for (const step of job.steps) {
+      const stepIf = `${combinedIf} ${step.ifCondition ?? ''}`;
+      const stepHasGuard =
+        /workflow_run\.conclusion/i.test(stepIf) &&
+        (/workflow_run\.event/i.test(stepIf) ||
+          /head_repository\.fork/i.test(stepIf));
+      if (stepHasGuard) continue;
+
+      const isArtifactDownload =
+        (step.uses &&
+          /^(?:actions\/download-artifact|dawidd6\/action-download-artifact)\b/i.test(
+            step.uses,
+          )) ||
+        (step.run && /\bgh\s+run\s+download\b/i.test(step.run));
+
+      const checksOutWorkflowRunHead =
+        isCheckoutStep(step) &&
+        step.withParams['ref'] !== undefined &&
+        /workflow_run\.(?:head_sha|head_branch)/i.test(
+          String(step.withParams['ref'].value),
+        );
+
+      if (!isArtifactDownload && !checksOutWorkflowRunHead) continue;
+
+      findings.push({
+        id: `BY-012:${job.id}:${step.index}`,
+        ruleId: 'BY-012',
+        title: 'Unsafe workflow_run artifact/head consumption without origin check',
+        severity: 'critical',
+        cvssLikeScore: 8.9,
+        cwe: 'CWE-494',
+        description: `Job "${job.id}" runs under privileged workflow_run and ${checksOutWorkflowRunHead ? 'checks out workflow_run head' : 'downloads untrusted artifacts'} without verifying workflow_run.event / fork origin and conclusion == 'success'.`,
+        remediation:
+          "Guard the job with if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' }} and treat downloaded artifacts as untrusted data.",
+        jobId: job.id,
+        stepIndex: step.index,
+        range: step.usesRange ?? step.runRange ?? step.range,
+        evidence: step.uses ?? 'gh run download',
+      });
+    }
+  }
+
+  return findings;
+}
+
+function checkBy013(workflow: ParsedWorkflow): Finding[] {
+  const findings: Finding[] = [];
+  const externalTriggers = workflow.triggers.filter((t) =>
+    EXTERNALLY_TRIGGERED_EVENTS.has(t.event),
+  );
+  if (externalTriggers.length === 0) return findings;
+
+  const hasHighRiskTrigger = externalTriggers.some(
+    (t) => t.event === 'pull_request_target' || t.event === 'issue_comment',
+  );
+
+  for (const job of workflow.jobs) {
+    if (!isSelfHostedRunner(job.runsOn)) continue;
+    const hasMaintainerGate =
+      job.ifCondition !== undefined &&
+      /author_association/i.test(job.ifCondition) &&
+      /OWNER|MEMBER|COLLABORATOR/i.test(job.ifCondition);
+    if (hasMaintainerGate) continue;
+
+    findings.push({
+      id: `BY-013:${job.id}`,
+      ruleId: 'BY-013',
+      title: `Self-hosted runner exposed to external trigger (${externalTriggers.map((t) => t.event).join(', ')})`,
+      severity: hasHighRiskTrigger ? 'critical' : 'high',
+      cvssLikeScore: hasHighRiskTrigger ? 9.4 : 8.6,
+      cwe: 'CWE-284',
+      description: `Job "${job.id}" targets self-hosted runner "${Array.isArray(job.runsOn) ? job.runsOn.join(', ') : String(job.runsOn)}" on externally triggerable event(s).`,
+      remediation:
+        'Use ephemeral GitHub-hosted runners (ubuntu-latest) for external PR/issue/comment triggers.',
+      jobId: job.id,
+      range: job.range,
+      evidence: `runs-on: ${Array.isArray(job.runsOn) ? job.runsOn.join(', ') : String(job.runsOn)}`,
+    });
+  }
+
+  return findings;
+}
+
+function checkBy014(workflow: ParsedWorkflow): Finding[] {
+  const findings: Finding[] = [];
+
+  for (const job of workflow.jobs) {
+    for (const step of job.steps) {
+      if (!step.run || !GITHUB_ENV_PATH_WRITE_REGEX.test(step.run)) continue;
+
+      const taintedEnv = collectTaintedEnvVars(workflow, job, step);
+      const untrustedDirect = step.expressions.filter(
+        (e) => e.locationKind === 'run' && e.isUntrusted,
+      );
+      const usedTaintedVars: Array<{ envKey: string; expr: ExpressionRef }> = [];
+      for (const [envKey, expr] of taintedEnv.entries()) {
+        if (new RegExp(`\\$\\{?${envKey}\\}?\\b`).test(step.run)) {
+          usedTaintedVars.push({ envKey, expr });
+        }
+      }
+
+      if (untrustedDirect.length === 0 && usedTaintedVars.length === 0) {
+        continue;
+      }
+
+      const sources = [
+        ...untrustedDirect.map((e) => e.path),
+        ...usedTaintedVars.map((v) => `${v.expr.path} (via $${v.envKey})`),
+      ];
+
+      findings.push({
+        id: `BY-014:${job.id}:${step.index}`,
+        ruleId: 'BY-014',
+        title: 'Untrusted input written to $GITHUB_ENV / $GITHUB_PATH',
+        severity: 'critical',
+        cvssLikeScore: 9.3,
+        cwe: 'CWE-74',
+        description: `Step writes untrusted external input (${Array.from(new Set(sources)).join(', ')}) into $GITHUB_ENV or $GITHUB_PATH, enabling arbitrary environment/PATH hijacking across subsequent steps.`,
+        remediation:
+          'Never write untrusted PR/issue/comment values to $GITHUB_ENV or $GITHUB_PATH; validate against a strict allowlist first.',
+        jobId: job.id,
+        stepIndex: step.index,
+        range: untrustedDirect[0]?.range ?? step.runRange ?? step.range,
+        evidence: Array.from(new Set(sources)).join(', '),
+      });
+    }
+  }
+
+  return findings;
+}
+
+function checkBy015(workflow: ParsedWorkflow): Finding[] {
+  const findings: Finding[] = [];
+  const eol = detectEol(workflow.rawYaml);
+
+  for (const job of workflow.jobs) {
+    if (job.uses || job.steps.length === 0) continue;
+    if (isSelfHostedRunner(job.runsOn)) continue;
+
+    const hasHardenRunner = job.steps.some(
+      (s) =>
+        s.uses &&
+        s.uses.toLowerCase().startsWith('step-security/harden-runner'),
+    );
+    if (hasHardenRunner) continue;
+
+    const hasOutboundExposure = job.steps.some((s) => {
+      if (s.uses) {
+        const uses = s.uses.trim();
+        if (uses.startsWith('docker://')) return true;
+        const atIdx = uses.lastIndexOf('@');
+        const slug = (atIdx === -1 ? uses : uses.slice(0, atIdx)).toLowerCase();
+        const ref = atIdx === -1 ? '' : uses.slice(atIdx + 1).toLowerCase();
+        if (
+          !slug.startsWith('actions/') &&
+          !slug.startsWith('github/') &&
+          !slug.startsWith('./') &&
+          !slug.startsWith('../') &&
+          MUTABLE_BRANCH_REFS.has(ref)
+        ) {
+          return true;
+        }
+      }
+      if (s.run && NETWORK_OR_PUBLISH_CMD_REGEX.test(s.run)) {
+        return true;
+      }
+      return false;
+    });
+
+    if (!hasOutboundExposure) continue;
+
+    const patchEdits: PatchEdit[] = [];
+    const jobSlice = workflow.rawYaml.slice(
+      job.range.start.offset,
+      job.range.end.offset,
+    );
+    const stepsMatch = jobSlice.match(/^([ \t]*)steps:[ \t]*(?:\r?\n|$)/m);
+    if (stepsMatch && stepsMatch.index !== undefined) {
+      const stepsLineEndRel = stepsMatch.index + stepsMatch[0].length;
+      const absInsert = job.range.start.offset + stepsLineEndRel;
+      const firstStep = job.steps[0];
+      const stepLineStart = getLineStartOffset(
+        workflow.rawYaml,
+        firstStep.range.start.offset,
+      );
+      const stepPrefixMatch = workflow.rawYaml
+        .slice(stepLineStart, firstStep.range.start.offset + 2)
+        .match(/^([ \t]*)/);
+      const stepIndent = stepPrefixMatch
+        ? stepPrefixMatch[1]
+        : `${stepsMatch[1]}  `;
+      const propIndent = `${stepIndent}  `;
+      const insertion = [
+        `${stepIndent}- name: Harden Runner`,
+        `${propIndent}uses: step-security/harden-runner@ec9f2d5744a09debf3a187a3f4f6740d80912357 # v2.10.2`,
+        `${propIndent}with:`,
+        `${propIndent}  egress-policy: audit`,
+      ].join(eol);
+      patchEdits.push({
+        id: `patch-by015-${job.id}`,
+        description:
+          'Add step-security/harden-runner at start of job steps for egress monitoring.',
+        startOffset: absInsert,
+        endOffset: absInsert,
+        replacementText: `${insertion}${eol}`,
+        range: {
+          start: firstStep.range.start,
+          end: firstStep.range.start,
+        },
+      });
+    }
+
+    findings.push({
+      id: `BY-015:${job.id}`,
+      ruleId: 'BY-015',
+      title: `Advisory: add step-security/harden-runner to job "${job.id}"`,
+      severity: 'low',
+      cvssLikeScore: 3.5,
+      cwe: 'CWE-693',
+      description: `Job "${job.id}" executes third-party actions or outbound network/publish commands without step-security/harden-runner runtime egress monitoring.`,
+      remediation:
+        'Add step-security/harden-runner (egress-policy: audit or block) as the first step in the job.',
+      jobId: job.id,
+      range: job.range,
+      evidence: 'step-security/harden-runner not configured',
+      patchEdits: patchEdits.length > 0 ? patchEdits : undefined,
+    });
+  }
+
+  return findings;
+}
+
+function checkBy016(workflow: ParsedWorkflow): Finding[] {
+  const findings: Finding[] = [];
+
+  for (const job of workflow.jobs) {
+    if (hasIdTokenWritePermission(workflow.permissions, job.permissions)) {
+      continue;
+    }
+
+    const staticCloudSecrets = job.secretsReferenced.filter((name) =>
+      STATIC_CLOUD_SECRET_REGEX.test(name),
+    );
+    if (staticCloudSecrets.length === 0) continue;
+
+    // Locate the first step or job range referencing one of these secrets
+    let targetStep: ParsedStep | undefined;
+    for (const step of job.steps) {
+      if (
+        step.secretsReferenced.some((s) => STATIC_CLOUD_SECRET_REGEX.test(s))
+      ) {
+        targetStep = step;
+        break;
+      }
+    }
+
+    findings.push({
+      id: `BY-016:${job.id}`,
+      ruleId: 'BY-016',
+      title: `Static cloud credentials used instead of OIDC (${staticCloudSecrets.join(', ')})`,
+      severity: 'medium',
+      cvssLikeScore: 6.8,
+      cwe: 'CWE-798',
+      description: `Job "${job.id}" authenticates using long-lived static cloud secret(s) (${staticCloudSecrets.join(', ')}) without OIDC federation (permissions: id-token: write).`,
+      remediation:
+        'Migrate to short-lived OIDC federation (permissions: id-token: write) with aws-actions/configure-aws-credentials, google-github-actions/auth, or azure/login.',
+      jobId: job.id,
+      stepIndex: targetStep?.index,
+      range: targetStep?.range ?? job.range,
+      evidence: staticCloudSecrets.join(', '),
+    });
+  }
+
+  return findings;
+}
+
 export function evaluateRules(workflow: ParsedWorkflow): Finding[] {
   return [
     ...checkBy001(workflow),
@@ -1210,5 +2189,15 @@ export function evaluateRules(workflow: ParsedWorkflow): Finding[] {
     ...checkBy004(workflow),
     ...checkBy005(workflow),
     ...checkBy006(workflow),
+    ...checkBy007(workflow),
+    ...checkBy008(workflow),
+    ...checkBy009(workflow),
+    ...checkBy010(workflow),
+    ...checkBy011(workflow),
+    ...checkBy012(workflow),
+    ...checkBy013(workflow),
+    ...checkBy014(workflow),
+    ...checkBy015(workflow),
+    ...checkBy016(workflow),
   ];
 }

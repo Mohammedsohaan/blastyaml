@@ -658,6 +658,16 @@ export function parseWorkflow(rawYaml: string): ParsedWorkflow {
   // In YAML 1.1 compatibility inputs, `on` may occasionally be parsed as boolean `true`
   const onPair = findPair(root, 'on') ?? findPair(root, 'true');
   const triggers = parseTriggers(onPair, lineCounter, rawYaml);
+  const isReusableWorkflow = triggers.some((t) => t.event === 'workflow_call');
+  let workflowRunTargets: string[] | undefined;
+  if (onPair && isMap(onPair.value)) {
+    const wrPair = findPair(onPair.value, 'workflow_run');
+    if (wrPair && isMap(wrPair.value)) {
+      workflowRunTargets = getStringArray(
+        findPair(wrPair.value, 'workflows')?.value,
+      );
+    }
+  }
   const permissions = parsePermissions(
     findPair(root, 'permissions'),
     lineCounter,
@@ -700,6 +710,99 @@ export function parseWorkflow(rawYaml: string): ParsedWorkflow {
         rawYaml,
       );
       const jobIfPair = findPair(jobMap, 'if');
+      const jobUsesPair = findPair(jobMap, 'uses');
+      const jobUsesVal = getStringScalar(jobUsesPair?.value);
+      const jobUsesRange =
+        jobUsesPair && jobUsesPair.value
+          ? getNodeRange(
+              jobUsesPair.value as Node,
+              lineCounter,
+              rawYaml,
+              getPairRange(jobUsesPair, lineCounter, rawYaml),
+            )
+          : undefined;
+
+      const jobWithPair = findPair(jobMap, 'with');
+      const jobWithParams: Record<
+        string,
+        ScalarWithRange<string | boolean | number>
+      > = {};
+      if (jobWithPair && isMap(jobWithPair.value)) {
+        for (const wItem of jobWithPair.value.items) {
+          if (isPair(wItem) && isScalar(wItem.key) && isScalar(wItem.value)) {
+            const wKey = String(wItem.key.value);
+            const rawVal = wItem.value.value;
+            const typedVal =
+              typeof rawVal === 'boolean' || typeof rawVal === 'number'
+                ? rawVal
+                : rawVal !== null && rawVal !== undefined
+                  ? String(rawVal)
+                  : '';
+            jobWithParams[wKey] = {
+              value: typedVal,
+              range: getPairRange(wItem, lineCounter, rawYaml),
+            };
+          }
+        }
+      }
+
+      const jobSecretsPair = findPair(jobMap, 'secrets');
+      let secretsMode: ParsedJob['secretsMode'];
+      let secretsParams: ParsedJob['secretsParams'];
+      const secretsRange = jobSecretsPair
+        ? getPairRange(jobSecretsPair, lineCounter, rawYaml)
+        : undefined;
+      if (jobSecretsPair) {
+        const sVal = jobSecretsPair.value;
+        if (isScalar(sVal) && String(sVal.value).trim() === 'inherit') {
+          secretsMode = 'inherit';
+        } else if (isMap(sVal)) {
+          secretsMode = 'map';
+          secretsParams = parseEnvMap(sVal, lineCounter, rawYaml);
+        } else {
+          secretsMode = 'none';
+        }
+      }
+
+      const strategyPair = findPair(jobMap, 'strategy');
+      let strategyMatrix: Record<string, unknown[]> | undefined;
+      let matrixFanoutCount: number | undefined;
+      const strategyRange = strategyPair
+        ? getPairRange(strategyPair, lineCounter, rawYaml)
+        : undefined;
+      if (strategyPair && isMap(strategyPair.value)) {
+        const matrixPair = findPair(strategyPair.value, 'matrix');
+        if (matrixPair && isMap(matrixPair.value)) {
+          strategyMatrix = {};
+          let product = 1;
+          let hasAxes = false;
+          for (const mItem of matrixPair.value.items) {
+            if (isPair(mItem) && isScalar(mItem.key)) {
+              const mKey = String(mItem.key.value);
+              if (mKey === 'include' || mKey === 'exclude') continue;
+              if (isSeq(mItem.value)) {
+                const vals = mItem.value.items.map((el) =>
+                  isScalar(el) ? el.value : String(el),
+                );
+                strategyMatrix[mKey] = vals;
+                if (vals.length > 0) {
+                  product *= vals.length;
+                  hasAxes = true;
+                }
+              }
+            }
+          }
+          if (hasAxes) {
+            matrixFanoutCount = product;
+          } else {
+            const incPair = findPair(matrixPair.value, 'include');
+            if (incPair && isSeq(incPair.value) && incPair.value.items.length > 0) {
+              matrixFanoutCount = incPair.value.items.length;
+            }
+          }
+        }
+      }
+
       const steps = parseSteps(
         findPair(jobMap, 'steps')?.value,
         lineCounter,
@@ -710,6 +813,16 @@ export function parseWorkflow(rawYaml: string): ParsedWorkflow {
       for (const envEntry of Object.values(jobEnv)) {
         for (const s of extractSecretNames(envEntry.value)) jobSecrets.add(s);
       }
+      for (const wEntry of Object.values(jobWithParams)) {
+        if (typeof wEntry.value === 'string') {
+          for (const s of extractSecretNames(wEntry.value)) jobSecrets.add(s);
+        }
+      }
+      if (secretsParams) {
+        for (const sEntry of Object.values(secretsParams)) {
+          for (const s of extractSecretNames(sEntry.value)) jobSecrets.add(s);
+        }
+      }
       for (const step of steps) {
         for (const s of step.secretsReferenced) jobSecrets.add(s);
       }
@@ -719,6 +832,19 @@ export function parseWorkflow(rawYaml: string): ParsedWorkflow {
         name: jobName,
         runsOn,
         needs,
+        uses: jobUsesVal,
+        usesRange: jobUsesRange,
+        withParams:
+          Object.keys(jobWithParams).length > 0 ? jobWithParams : undefined,
+        withRange: jobWithPair
+          ? getPairRange(jobWithPair, lineCounter, rawYaml)
+          : undefined,
+        secretsMode,
+        secretsRange,
+        secretsParams,
+        strategyMatrix,
+        matrixFanoutCount,
+        strategyRange,
         permissions: jobPermissions,
         env: jobEnv,
         ifCondition: getStringScalar(jobIfPair?.value),
@@ -736,6 +862,8 @@ export function parseWorkflow(rawYaml: string): ParsedWorkflow {
     name,
     triggers,
     onRange: onPair ? getPairRange(onPair, lineCounter, rawYaml) : undefined,
+    isReusableWorkflow,
+    workflowRunTargets,
     permissions,
     env: workflowEnv,
     jobs,
