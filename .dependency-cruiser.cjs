@@ -59,6 +59,18 @@ module.exports = {
         path: '^src/engine/',
       },
     },
+    {
+      name: 'cli-pure-engine-only',
+      severity: 'error',
+      comment:
+        'src/cli/ may only import src/engine/ and Node built-ins, never React, Next.js, GSAP, UI modules, or Web Workers.',
+      from: {
+        path: '^src/cli/',
+      },
+      to: {
+        path: '^(?:node_modules/(?:react|react-dom|next|gsap|@gsap)|src/(?:components|app|workers))',
+      },
+    },
   ],
   options: {
     doNotFollow: {

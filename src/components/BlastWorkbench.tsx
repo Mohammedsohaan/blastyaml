@@ -286,7 +286,11 @@ export function BlastWorkbench() {
       );
       window.history.replaceState(null, '', hash);
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(url);
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch {
+          // Clipboard permission may be denied; URL hash is still updated in address bar
+        }
       }
       if (tooLarge) {
         const kb = (byteLength / 1024).toFixed(1);

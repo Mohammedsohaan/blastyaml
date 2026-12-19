@@ -11,10 +11,17 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "dist-cli/**",
     "playwright-report/**",
     "test-results/**",
     "next-env.d.ts",
   ]),
+  {
+    files: ["bin/**/*.cjs"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
 ]);
 
 export default eslintConfig;

@@ -52,17 +52,19 @@ export function WorkflowBlueprint() {
           <div className="flex flex-col justify-between gap-4 lg:col-span-8">
             <div className="flex flex-col gap-2">
               <span className="font-mono text-[11px] uppercase tracking-widest text-zinc-500">
-                ENGINEERING BLUEPRINT // M1-M4 VERIFIED SYSTEM
+                ENGINEERING BLUEPRINT // V2.0 (BY-001..BY-016 + CLI &amp; ACTION)
               </span>
               <h1 className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
                 Zero-Backend Static Analysis &amp; Multi-Model Pre-Merge Pipeline
               </h1>
               <p className="max-w-3xl text-sm leading-relaxed text-zinc-400">
-                BlastYAML runs YAML AST parsing, taint-path tracing, deterministic
-                patching, and SARIF 2.1.0 generation inside an isolated browser Web
-                Worker. Every milestone ships only after passing automated boundary
-                checks and a multi-model voting panel where every claim is verified
-                against real source code.
+                BlastYAML v2 runs YAML AST parsing, cross-job and reusable
+                workflow taint propagation, deterministic patching, local policy
+                packs, and SARIF 2.1.0 / PR Markdown exports inside an isolated
+                browser Web Worker — plus a pure Node CLI (
+                <code className="font-mono text-zinc-200">blastyaml scan</code>)
+                and composite GitHub Action wrapper (
+                <code className="font-mono text-zinc-200">action.yml</code>).
               </p>
             </div>
 
@@ -72,6 +74,9 @@ export function WorkflowBlueprint() {
               </span>
               <span className="border border-zinc-800 bg-[#09090b] px-2.5 py-1 text-zinc-300">
                 BRIDGE: WEB WORKER (`src/workers/`)
+              </span>
+              <span className="border border-zinc-800 bg-[#09090b] px-2.5 py-1 text-zinc-300">
+                CLI: NODE BIN (`bin/blastyaml.cjs`)
               </span>
               <span className="border border-zinc-800 bg-[#09090b] px-2.5 py-1 text-zinc-300">
                 DEPLOY: STATIC EXPORT (`out/`)
@@ -85,10 +90,10 @@ export function WorkflowBlueprint() {
                 Security Rules
               </dt>
               <dd className="mt-1 text-2xl font-semibold tabular-nums text-zinc-100">
-                6
+                16
               </dd>
               <dd className="mt-0.5 text-[11px] text-zinc-400">
-                BY-001 to BY-006
+                BY-001 to BY-016
               </dd>
             </div>
             <div className="bg-[#09090b] p-4">
@@ -167,6 +172,113 @@ export function WorkflowBlueprint() {
                 </p>
               </article>
             ))}
+          </div>
+        </section>
+
+        {/* V2 Architecture Capabilities Matrix */}
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-zinc-800 pb-2">
+            <h2 className="font-mono text-sm font-semibold uppercase tracking-wider text-zinc-100">
+              1B. BlastYAML v2 Engine, UX &amp; CLI Surfaces
+            </h2>
+            <span className="font-mono text-xs text-zinc-500">
+              100% Zero-Backend · Strict depcruise Boundaries
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <article className="border border-zinc-800 bg-[#111113] p-4">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-red-400">
+                RULES BY-007 TO BY-016
+              </div>
+              <h3 className="mt-1 text-sm font-medium text-zinc-100">
+                Expanded AST Security Catalog
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                Adds third-party/reusable pins (BY-007), CLI pwn-requests
+                (BY-008), reusable permissions (BY-009), toJson(secrets) /
+                secrets: inherit (BY-010), direct secret interpolation auto-fix
+                (BY-011), workflow_run poisoning (BY-012), self-hosted runners
+                (BY-013), GITHUB_ENV/PATH writes (BY-014), harden-runner advisory
+                (BY-015), and static cloud keys vs OIDC (BY-016).
+              </p>
+            </article>
+
+            <article className="border border-zinc-800 bg-[#111113] p-4">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-red-400">
+                GRAPH &amp; POLICY
+              </div>
+              <h3 className="mt-1 text-sm font-medium text-zinc-100">
+                Cross-Job Propagation &amp; Local Policies
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                Traces taint downstream across <code className="font-mono text-zinc-300">needs:</code>{' '}
+                edges, <code className="font-mono text-zinc-300">workflow_call</code>{' '}
+                jobs, and <code className="font-mono text-zinc-300">strategy.matrix</code>{' '}
+                fan-out. Custom Policy Packs persist in localStorage with schema
+                validation, rule toggles, severity overrides, and JSON export/import.
+              </p>
+            </article>
+
+            <article className="border border-zinc-800 bg-[#111113] p-4">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-red-400">
+                SHARING &amp; INGESTION
+              </div>
+              <h3 className="mt-1 text-sm font-medium text-zinc-100">
+                #yaml= Links &amp; GitHub Raw Loader
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                Compresses workflow YAML into the URL hash via native{' '}
+                <code className="font-mono text-zinc-300">CompressionStream</code>{' '}
+                with 8 KB warnings. Loads public workflows directly from{' '}
+                <code className="font-mono text-zinc-300">raw.githubusercontent.com</code>{' '}
+                with strict HTTPS/host/ref/path validation and non-blocking error states.
+              </p>
+            </article>
+
+            <article className="border border-zinc-800 bg-[#111113] p-4">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-red-400">
+                VISUAL DIFF
+              </div>
+              <h3 className="mt-1 text-sm font-medium text-zinc-100">
+                Before / After Attack DAG Toggle
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                Runs a secondary Web Worker preview on deterministic patched YAML
+                so users can toggle between vulnerable red taint paths and clean
+                hardened nodes before applying changes.
+              </p>
+            </article>
+
+            <article className="border border-zinc-800 bg-[#111113] p-4">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-red-400">
+                EXPORTS
+              </div>
+              <h3 className="mt-1 text-sm font-medium text-zinc-100">
+                SARIF 2.1.0, PR Markdown &amp; Policy JSON
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                One-click GitHub PR review comment export (escaped Markdown table +
+                deterministic diff), OASIS SARIF 2.1.0 download, and portable
+                PolicyPack JSON export/import.
+              </p>
+            </article>
+
+            <article className="border border-zinc-800 bg-[#111113] p-4">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-red-400">
+                CI &amp; AUTOMATION
+              </div>
+              <h3 className="mt-1 text-sm font-medium text-zinc-100">
+                Node CLI &amp; GitHub Action Wrapper
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                <code className="font-mono text-zinc-300">npx blastyaml scan</code>{' '}
+                and <code className="font-mono text-zinc-300">action.yml</code>{' '}
+                reuse the exact same pure TypeScript engine with zero UI/browser
+                dependencies, supporting <code className="font-mono text-zinc-300">--format sarif|markdown|json|text</code>{' '}
+                and clean <code className="font-mono text-zinc-300">--fail-on</code> exit codes.
+              </p>
+            </article>
           </div>
         </section>
 
