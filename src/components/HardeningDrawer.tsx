@@ -14,6 +14,8 @@ export interface HardeningDrawerProps {
   activeTab: 'findings' | 'diff';
   onChangeTab: (tab: 'findings' | 'diff') => void;
   findings: Finding[];
+  v3Insights?: Record<string, { eli5: string; attackProof: string; tier: string }>;
+  v3FindingsCount?: number;
   yamlErrors?: ParseErrorInfo[];
   selectedFinding: Finding | null;
   onSelectFinding: (finding: Finding) => void;
@@ -34,6 +36,8 @@ export function HardeningDrawer({
   activeTab,
   onChangeTab,
   findings,
+  v3Insights = {},
+  v3FindingsCount,
   yamlErrors = [],
   selectedFinding,
   onSelectFinding,
@@ -84,6 +88,9 @@ export function HardeningDrawer({
             }`}
           >
             Findings ({findings.length})
+            {typeof v3FindingsCount === 'number' && v3FindingsCount > findings.length
+              ? ` · v3:${v3FindingsCount}`
+              : ''}
           </button>
 
           <button
@@ -230,8 +237,21 @@ export function HardeningDrawer({
                         </div>
                       </div>
                       <p className="text-xs leading-relaxed text-zinc-400">
-                        {finding.description}
+                        {v3Insights[finding.ruleId]?.eli5 ?? finding.description}
                       </p>
+                      {v3Insights[finding.ruleId]?.attackProof && (
+                        <details
+                          className="border border-zinc-800 bg-[#09090b] px-2.5 py-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <summary className="cursor-pointer font-mono text-[10px] uppercase tracking-wider text-zinc-400 hover:text-zinc-200">
+                            Attack Proof · Tier: {v3Insights[finding.ruleId].tier}
+                          </summary>
+                          <pre className="mt-1.5 whitespace-pre-wrap font-mono text-[10px] leading-relaxed text-zinc-300">
+                            {v3Insights[finding.ruleId].attackProof}
+                          </pre>
+                        </details>
+                      )}
                       <div className="flex flex-wrap items-center gap-4 font-mono text-[11px]">
                         <span className="text-zinc-500">
                           EVIDENCE:{' '}

@@ -21,6 +21,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: OG_TITLE,
   description: OG_DESCRIPTION,
+  manifest: '/manifest.webmanifest',
   openGraph: {
     title: OG_TITLE,
     description: OG_DESCRIPTION,

@@ -11,7 +11,7 @@ import {
   parseCliArgs,
   shouldFailOnFindings,
 } from '../core';
-import { runCli } from '../index';
+import { handleMcpJsonRpcRequest, runCli } from '../index';
 
 const tmpDirs: string[] = [];
 
@@ -150,5 +150,46 @@ describe('BlastYAML CLI (Wave 3)', () => {
     expect(cleanExit).toBe(0);
 
     expect(runCli(['scan', path.join(dir, 'does-not-exist.yml')])).toBe(2);
+  });
+
+  it('supports --diff, --no-ignores, stdin - pipe mode, and mcp JSON-RPC dispatch', () => {
+    const parsed = parseCliArgs(['scan', '-', '--diff', '--no-ignores']);
+    expect(parsed.command).toBe('scan');
+    expect(parsed.targets).toEqual(['-']);
+    expect(parsed.diff).toBe(true);
+    expect(parsed.noIgnores).toBe(true);
+    expect(parsed.error).toBeUndefined();
+
+    expect(parseCliArgs(['mcp']).command).toBe('mcp');
+
+    const dir = makeTempDir();
+    const diffOut = path.join(dir, 'preview.diff');
+    const exit = runCli(
+      ['scan', '-', '--diff', '--no-ignores', '--fail-on', 'none', '--output', diffOut],
+      V2_FIXTURES_BY_ID['pwn-request-pr-bot'].yaml,
+    );
+    expect(exit).toBe(0);
+    expect(fs.readFileSync(diffOut, 'utf8')).toContain('<stdin:workflow>');
+
+    const listResp = handleMcpJsonRpcRequest({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+    });
+    const tools = (listResp.result as { tools: Array<{ name: string }> }).tools;
+    expect(tools.map((t) => t.name)).toContain('audit_workflow');
+    expect(tools.map((t) => t.name)).toContain('explain_rule');
+
+    const explainResp = handleMcpJsonRpcRequest({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'explain_rule', arguments: { ruleId: 'BY-001' } },
+    });
+    expect(explainResp.error).toBeUndefined();
+    const contentText = (
+      explainResp.result as { content: Array<{ text: string }> }
+    ).content[0].text;
+    expect(contentText).toContain('BY-001');
   });
 });

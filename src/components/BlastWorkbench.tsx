@@ -1,6 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  BREACH_PRESETS_2026,
+  BREACH_PRESETS_2026_BY_ID,
+  type BreachPreset2026,
+} from '@/data/breachPresets2026';
 import {
   PRESETS_BY_ID,
   V2_FIXTURES_BY_ID,
@@ -12,31 +18,48 @@ import {
 import { buildPrReviewMarkdown } from '@/lib/prExport';
 import { buildShareUrl, decompressHashToYaml } from '@/lib/shareUrl';
 import {
+  ALL_RULE_IDS_V3,
+  buildCommandPaletteItems,
   createAnalyzerClient,
   createDefaultPolicyPack,
+  createOfflineLockGuard,
   isAnalysisCancelledError,
   loadPolicyPack,
   resetPolicyPack,
+  runAllRulesV3,
   savePolicyPack,
   type AnalysisResult,
   type AnalyzerWorkerClient,
+  type DefenseControlId,
   type Finding,
   type PolicyPack,
+  type RulePersona,
 } from '@/workers/client';
 import { AttackDagPane, type HardenedDagPreview } from './AttackDagPane';
+import { CommandPaletteV3 } from './CommandPaletteV3';
+import { DefenseAndReplayBar, type ReplayStepItem } from './DefenseAndReplayBar';
 import { GitHubLoaderModal } from './GitHubLoaderModal';
 import { HardeningDrawer } from './HardeningDrawer';
 import { PolicyPackModal } from './PolicyPackModal';
+import { ToolkitAndPolishDrawer } from './ToolkitAndPolishDrawer';
+import { VisualExportsPanel } from './VisualExportsPanel';
 import { WorkbenchHeader } from './WorkbenchHeader';
 import { YamlEditorPane } from './YamlEditorPane';
 
 const DEFAULT_PRESET = WORKFLOW_PRESETS[0];
 
 export function BlastWorkbench() {
+  const router = useRouter();
   const [activePresetId, setActivePresetId] = useState<
-    WorkflowPreset['id'] | WorkflowFixture['id'] | 'custom'
+    | WorkflowPreset['id']
+    | WorkflowFixture['id']
+    | BreachPreset2026['id']
+    | 'custom'
   >(DEFAULT_PRESET.id);
   const [yamlText, setYamlText] = useState<string>(DEFAULT_PRESET.yaml);
+  const [persona, setPersona] = useState<RulePersona>('standard');
+  const [offlineLocked, setOfflineLocked] = useState<boolean>(false);
+  const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
   const [policy, setPolicy] = useState<PolicyPack>(() =>
     createDefaultPolicyPack(),
   );
@@ -59,6 +82,10 @@ export function BlastWorkbench() {
   );
   const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
   const [drawerTab, setDrawerTab] = useState<'findings' | 'diff'>('findings');
+  const [activeControls, setActiveControls] = useState<DefenseControlId[]>([]);
+  const [activeWhatIf, setActiveWhatIf] = useState<string[]>(['stranger-pr']);
+  const [insightsOpen, setInsightsOpen] = useState<boolean>(false);
+  const [toolkitOpen, setToolkitOpen] = useState<boolean>(false);
 
   const clientRef = useRef<AnalyzerWorkerClient | null>(null);
   const previewClientRef = useRef<AnalyzerWorkerClient | null>(null);
@@ -232,10 +259,16 @@ export function BlastWorkbench() {
   }, [analysis, selectedFindingId]);
 
   const handleSelectPreset = useCallback(
-    (id: WorkflowPreset['id'] | WorkflowFixture['id']) => {
+    (
+      id:
+        | WorkflowPreset['id']
+        | WorkflowFixture['id']
+        | BreachPreset2026['id'],
+    ) => {
       const preset =
         PRESETS_BY_ID[id as WorkflowPreset['id']] ??
-        V2_FIXTURES_BY_ID[id as WorkflowFixture['id']];
+        V2_FIXTURES_BY_ID[id as WorkflowFixture['id']] ??
+        BREACH_PRESETS_2026_BY_ID[id as BreachPreset2026['id']];
       if (!preset) return;
       if (preset.yaml !== yamlText) {
         immediateNextRunRef.current = true;
@@ -247,6 +280,75 @@ export function BlastWorkbench() {
     },
     [yamlText],
   );
+
+  // Global Ctrl+K / Cmd+K shortcut for CommandPaletteV3
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Offline Lock guard enforcing zero non-local outbound fetch when enabled
+  const offlineGuard = useMemo(
+    () => createOfflineLockGuard(offlineLocked),
+    [offlineLocked],
+  );
+
+  const v3Findings = useMemo(() => {
+    if (!analysis || analysis.workflow.parseErrors.length > 0) return [];
+    try {
+      return runAllRulesV3(yamlText, undefined, { persona });
+    } catch {
+      return [];
+    }
+  }, [analysis, yamlText, persona]);
+
+  const v3Insights = useMemo(() => {
+    const map: Record<string, { eli5: string; attackProof: string; tier: string }> = {};
+    for (const f of v3Findings) {
+      if (!map[f.ruleId]) {
+        map[f.ruleId] = {
+          eli5: f.eli5,
+          attackProof: f.attackProof,
+          tier: f.tier,
+        };
+      }
+    }
+    return map;
+  }, [v3Findings]);
+
+  const paletteItems = useMemo(
+    () =>
+      buildCommandPaletteItems(
+        [
+          ...WORKFLOW_PRESETS.map((p) => ({ id: p.id, name: p.name })),
+          ...V2_FIXTURE_LIBRARY.map((p) => ({ id: p.id, name: p.name })),
+          ...BREACH_PRESETS_2026.map((p) => ({ id: p.id, name: p.name })),
+        ],
+        [...ALL_RULE_IDS_V3],
+      ),
+    [],
+  );
+
+  const handleOpenGitHubLoader = useCallback(() => {
+    try {
+      offlineGuard.assertNetworkAllowed('https://raw.githubusercontent.com/');
+      setGithubModalOpen(true);
+    } catch (err) {
+      setNotice({
+        kind: 'warning',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Offline Lock is active. Disable it to fetch from GitHub.',
+      });
+    }
+  }, [offlineGuard]);
 
   const policyOverrideCount = useMemo(() => {
     let count = 0;
@@ -390,6 +492,59 @@ export function BlastWorkbench() {
     }
   }, [analysis, handleApplyPatch]);
 
+  const handleToggleControl = useCallback((id: DefenseControlId) => {
+    setActiveControls((prev) =>
+      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id],
+    );
+  }, []);
+
+  const handleToggleWhatIf = useCallback((id: string) => {
+    setActiveWhatIf((prev) =>
+      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id],
+    );
+  }, []);
+
+  const activeRuleIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const f of analysis?.findings ?? []) ids.add(f.ruleId);
+    for (const f of v3Findings) ids.add(f.ruleId);
+    return Array.from(ids);
+  }, [analysis, v3Findings]);
+
+  const afterRuleIds = useMemo(() => {
+    if (hardenedPreview) {
+      return Array.from(new Set(hardenedPreview.findings.map((f) => f.ruleId)));
+    }
+    return activeRuleIds;
+  }, [hardenedPreview, activeRuleIds]);
+
+  const replaySteps = useMemo<ReplayStepItem[]>(() => {
+    const breachPreset =
+      BREACH_PRESETS_2026_BY_ID[activePresetId as BreachPreset2026['id']];
+    if (breachPreset?.attackSteps?.length) {
+      return breachPreset.attackSteps.map((s) => ({
+        id: s.id,
+        label: s.label,
+        detail: s.detail,
+        severity: s.severity,
+      }));
+    }
+    return (analysis?.findings ?? []).map((f) => ({
+      id: f.id,
+      label: `${f.ruleId}: ${f.title}`,
+      detail: f.description,
+      severity: f.severity,
+    }));
+  }, [activePresetId, analysis]);
+
+  const activePresetLabel = useMemo(() => {
+    const preset =
+      PRESETS_BY_ID[activePresetId as WorkflowPreset['id']] ??
+      V2_FIXTURES_BY_ID[activePresetId as WorkflowFixture['id']] ??
+      BREACH_PRESETS_2026_BY_ID[activePresetId as BreachPreset2026['id']];
+    return preset?.name ?? 'Custom Workflow';
+  }, [activePresetId]);
+
   const handleExportSarif = useCallback(() => {
     if (!analysis) return;
     const payload = JSON.stringify(analysis.sarif, null, 2);
@@ -411,8 +566,25 @@ export function BlastWorkbench() {
       <WorkbenchHeader
         presets={WORKFLOW_PRESETS}
         v2Fixtures={V2_FIXTURE_LIBRARY}
+        breachPresets2026={BREACH_PRESETS_2026}
         activePresetId={activePresetId}
         onSelectPreset={handleSelectPreset}
+        persona={persona}
+        onChangePersona={setPersona}
+        offlineLocked={offlineLocked}
+        onToggleOfflineLock={() => {
+          setOfflineLocked((prev) => {
+            const next = !prev;
+            setNotice({
+              kind: next ? 'info' : 'warning',
+              text: next
+                ? '100% Offline Lock enabled — non-local outbound fetches blocked.'
+                : 'Offline Lock disabled — GitHub raw loader enabled.',
+            });
+            return next;
+          });
+        }}
+        onOpenCommandPalette={() => setPaletteOpen(true)}
         summary={analysis?.summary ?? null}
         patch={analysis?.patch ?? null}
         parseErrorCount={analysis?.workflow.parseErrors.length ?? 0}
@@ -424,7 +596,7 @@ export function BlastWorkbench() {
           void handleCopyShareLink();
         }}
         shareStatus={shareStatus}
-        onOpenGitHubLoader={() => setGithubModalOpen(true)}
+        onOpenGitHubLoader={handleOpenGitHubLoader}
         onOpenPolicyModal={() => setPolicyModalOpen(true)}
         policyOverrideCount={policyOverrideCount}
         onCopyPrComment={() => {
@@ -466,6 +638,16 @@ export function BlastWorkbench() {
         </div>
       )}
 
+      <DefenseAndReplayBar
+        ruleIds={activeRuleIds}
+        replaySteps={replaySteps}
+        hardened={activeRuleIds.length === 0 || activeControls.includes('yaml-hardening')}
+        activeControls={activeControls}
+        onToggleControl={handleToggleControl}
+        activeWhatIf={activeWhatIf}
+        onToggleWhatIf={handleToggleWhatIf}
+      />
+
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="flex min-h-[260px] flex-1 flex-col lg:min-h-0 lg:w-[46%] lg:flex-none">
           <YamlEditorPane
@@ -493,12 +675,34 @@ export function BlastWorkbench() {
         </div>
       </main>
 
+      <VisualExportsPanel
+        open={insightsOpen}
+        onToggleOpen={() => setInsightsOpen((prev) => !prev)}
+        workflowYaml={yamlText}
+        presetName={activePresetLabel}
+        beforeRuleIds={activeRuleIds}
+        afterRuleIds={afterRuleIds}
+      />
+
+      <ToolkitAndPolishDrawer
+        open={toolkitOpen}
+        onToggleOpen={() => setToolkitOpen((prev) => !prev)}
+        workflowYaml={yamlText}
+        presetName={activePresetLabel}
+        findings={analysis?.findings ?? []}
+        resolvedRuleIds={analysis?.patch.appliedFindingIds ?? []}
+        offlineGuard={offlineGuard}
+        onNotice={setNotice}
+      />
+
       <HardeningDrawer
         open={drawerOpen}
         onToggleOpen={() => setDrawerOpen((prev) => !prev)}
         activeTab={drawerTab}
         onChangeTab={setDrawerTab}
         findings={analysis?.findings ?? []}
+        v3Insights={v3Insights}
+        v3FindingsCount={v3Findings.length}
         yamlErrors={analysis?.workflow.parseErrors ?? []}
         selectedFinding={selectedFinding}
         onSelectFinding={(f) => {
@@ -506,6 +710,23 @@ export function BlastWorkbench() {
         }}
         patch={analysis?.patch ?? null}
         onApplyPatch={handleApplyPatch}
+      />
+
+      <CommandPaletteV3
+        open={paletteOpen}
+        items={paletteItems}
+        onClose={() => setPaletteOpen(false)}
+        onSelectPreset={(id) =>
+          handleSelectPreset(
+            id as
+              | WorkflowPreset['id']
+              | WorkflowFixture['id']
+              | BreachPreset2026['id'],
+          )
+        }
+        onNavigateView={(href) => {
+          router.push(href);
+        }}
       />
 
       <GitHubLoaderModal

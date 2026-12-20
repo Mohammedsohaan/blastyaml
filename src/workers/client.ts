@@ -20,6 +20,86 @@ export {
   type StorageLike,
 } from '../engine/policy';
 export { RULE_DEFINITIONS } from '../engine/rules';
+export {
+  ALL_RULE_IDS_V3,
+  RULE_CATALOG_V3,
+  runAllRulesV3,
+  type RulePersona,
+  type UnifiedFinding,
+  type UnifiedRuleMeta,
+} from '../engine/rules/registryV3';
+export {
+  WORKFLOW_BENCHMARK_ROWS,
+  buildCommandPaletteItems,
+  createOfflineLockGuard,
+  type CommandPaletteItem,
+  type OfflineLockGuard,
+  type WorkflowBenchmarkRow,
+} from '../engine/trustErgonomics';
+export {
+  buildActionSupplyChainXray,
+  computeRepoSecurityGrade,
+  detectCrossWorkflowChains,
+  scanRepositoryFiles,
+  type ActionSupplyChainXray,
+  type CrossWorkflowChain,
+  type RepoFileEntry,
+  type RepoScanResult,
+} from '../engine/repoScanner';
+export {
+  resolveWorkflowShas,
+  type ResolvedActionRef,
+} from '../engine/shaResolver';
+export {
+  generateAgentSkillTemplate,
+  generateExecutiveAuditHtml,
+  generateGhPrCommand,
+  generateHardenedDependabotYml,
+  generatePreCommitHook,
+  generateReadmeBadge,
+} from '../engine/devToolkit';
+export {
+  buildParallelStepsGantt,
+  computePrSecurityDelta,
+  evaluateGateBreaker,
+  generateActionsRulesetPolicy,
+  type ActionsRulesetResult,
+  type GateBreakerResult,
+} from '../engine/polishPackCore';
+export {
+  buildTransitivePinningTree,
+  exportCiSbom,
+  importExternalPolicyConfig,
+} from '../engine/polishPackSupplyChain';
+export {
+  DEFENSE_CONTROLS,
+  evaluateDefenseInDepth,
+  type DefenseControl,
+  type DefenseControlId,
+  type DefenseStatus,
+} from '../engine/defenseInDepth';
+export {
+  WHAT_IF_SCENARIOS,
+  buildAttackReplayFrames,
+  computeBlastRadiusFocus,
+  evaluateWhatIfReachability,
+  traceTaintFlow,
+  type AttackReplayFrame,
+  type AttackReplayState,
+  type WhatIfScenario,
+  type WhatIfScenarioId,
+  type WhatIfTarget,
+} from '../engine/dagInteractions';
+export {
+  buildSecretPermissionMatrix,
+  buildSplitDagComparison,
+  renderShareCardSvg,
+  type HeatmapRiskLevel,
+  type SecretPermissionMatrix,
+  type SecretPermissionMatrixRow,
+  type ShareCardSvgParams,
+  type SplitDagComparison,
+} from '../engine/visualExports';
 
 export type {
   AnalysisResult,

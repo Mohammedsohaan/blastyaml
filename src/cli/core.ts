@@ -10,12 +10,14 @@ export type CliOutputFormat = 'text' | 'sarif' | 'markdown' | 'json';
 export type CliFailThreshold = Severity | 'none';
 
 export interface ParsedCliArgs {
-  command: 'scan' | 'help' | 'version';
+  command: 'scan' | 'help' | 'version' | 'mcp';
   targets: string[];
   format: CliOutputFormat;
   failOn: CliFailThreshold;
   policyPath?: string;
   outputPath?: string;
+  diff?: boolean;
+  noIgnores?: boolean;
   error?: string;
 }
 
@@ -63,6 +65,9 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
   if (first === '--version' || first === '-v' || first === 'version') {
     return { command: 'version', targets: [], format: 'text', failOn: 'high' };
   }
+  if (first === 'mcp') {
+    return { command: 'mcp', targets: [], format: 'json', failOn: 'none' };
+  }
 
   let startIndex = 0;
   if (first === 'scan') {
@@ -74,9 +79,23 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
   let failOn: CliFailThreshold = 'high';
   let policyPath: string | undefined;
   let outputPath: string | undefined;
+  let diff = false;
+  let noIgnores = false;
 
   for (let i = startIndex; i < argv.length; i++) {
     const arg = argv[i];
+    if (arg === '--diff') {
+      diff = true;
+      continue;
+    }
+    if (arg === '--no-ignores') {
+      noIgnores = true;
+      continue;
+    }
+    if (arg === '-') {
+      targets.push('-');
+      continue;
+    }
     if (arg === '--help' || arg === '-h') {
       return { command: 'help', targets: [], format, failOn };
     }
@@ -158,6 +177,8 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     failOn,
     policyPath,
     outputPath,
+    diff,
+    noIgnores,
   };
 }
 
@@ -333,11 +354,14 @@ export function getCliHelpText(): string {
     'BlastYAML CLI — Offline GitHub Actions Security Analyzer',
     '',
     'Usage:',
-    '  blastyaml scan [paths...] [options]',
+    '  blastyaml scan [paths...|-] [options]',
+    '  blastyaml mcp',
     '',
     'Options:',
     '  -f, --format <text|sarif|markdown|json>   Output format (default: text)',
     '  --fail-on <critical|high|medium|low|none> Exit non-zero threshold (default: high)',
+    '  --diff                                    Dry-run unified diff preview (no disk writes)',
+    '  --no-ignores                              Auditor override bypassing inline suppressions',
     '  -p, --policy <path>                       Path to custom PolicyPack JSON file',
     '  -o, --output <path>                       Write output report to file',
     '  -v, --version                             Print version',

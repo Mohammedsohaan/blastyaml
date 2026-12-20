@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline';
 import { analyzeWorkflow } from '../engine/analyzer';
+import {
+  MCP_TOOLS,
+  handleMcpToolCall,
+  inferStdinFileType,
+} from '../engine/mcpServer';
 import { validatePolicyPack } from '../engine/policy';
 import type { PolicyPack } from '../engine/types';
 import {
@@ -13,6 +19,96 @@ import {
 
 const MAX_YAML_FILE_BYTES = 5 * 1024 * 1024;
 const CLI_VERSION = '2.0.0';
+
+export interface JsonRpcRequest {
+  jsonrpc?: string;
+  id?: string | number | null;
+  method?: string;
+  params?: Record<string, unknown>;
+}
+
+export interface JsonRpcResponse {
+  jsonrpc: '2.0';
+  id: string | number | null;
+  result?: unknown;
+  error?: { code: number; message: string };
+}
+
+export function handleMcpJsonRpcRequest(
+  req: JsonRpcRequest,
+  allowedRoots: string[] = [process.cwd()],
+): JsonRpcResponse {
+  const id = req.id ?? null;
+  if (req.method === 'initialize') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: '2024-11-05',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'blastyaml-mcp', version: CLI_VERSION },
+      },
+    };
+  }
+  if (req.method === 'tools/list') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: { tools: MCP_TOOLS },
+    };
+  }
+  if (req.method === 'tools/call') {
+    const name = typeof req.params?.name === 'string' ? req.params.name : '';
+    const args =
+      req.params?.arguments && typeof req.params.arguments === 'object'
+        ? (req.params.arguments as Record<string, unknown>)
+        : {};
+    const res = handleMcpToolCall(name, args, { allowedRoots });
+    if (!res.ok) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32602, message: res.error ?? 'MCP tool call failed.' },
+      };
+    }
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        content: [{ type: 'text', text: JSON.stringify(res.data) }],
+      },
+    };
+  }
+  return {
+    jsonrpc: '2.0',
+    id,
+    error: { code: -32601, message: `Unknown method "${req.method ?? ''}".` },
+  };
+}
+
+function runMcpStdioServer(): number {
+  const rl = readline.createInterface({
+    input: process.stdin,
+    crlfDelay: Infinity,
+  });
+  rl.on('line', (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    try {
+      const req = JSON.parse(trimmed) as JsonRpcRequest;
+      const resp = handleMcpJsonRpcRequest(req, [process.cwd()]);
+      process.stdout.write(`${JSON.stringify(resp)}\n`);
+    } catch {
+      const errResp: JsonRpcResponse = {
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32700, message: 'Parse error: invalid JSON.' },
+      };
+      process.stdout.write(`${JSON.stringify(errResp)}\n`);
+    }
+  });
+  return 0;
+}
 
 function collectWorkflowFiles(targetPath: string, out: string[]): void {
   const resolved = path.resolve(targetPath);
@@ -48,7 +144,7 @@ function collectWorkflowFiles(targetPath: string, out: string[]): void {
   }
 }
 
-export function runCli(argv: string[]): number {
+export function runCli(argv: string[], stdinOverride?: string): number {
   const parsed = parseCliArgs(argv);
 
   if (parsed.command === 'help') {
@@ -58,6 +154,9 @@ export function runCli(argv: string[]): number {
   if (parsed.command === 'version') {
     process.stdout.write(`${CLI_VERSION}\n`);
     return 0;
+  }
+  if (parsed.command === 'mcp') {
+    return runMcpStdioServer();
   }
   if (parsed.error) {
     process.stderr.write(`Error: ${parsed.error}\n`);
@@ -84,41 +183,70 @@ export function runCli(argv: string[]): number {
     }
   }
 
-  const files: string[] = [];
-  for (const target of parsed.targets) {
-    try {
-      collectWorkflowFiles(target, files);
-    } catch (err) {
+  const scans: FileScanResult[] = [];
+  const fileTargets = parsed.targets.filter((t) => t !== '-');
+  const readStdin = parsed.targets.includes('-');
+
+  if (readStdin) {
+    const rawStdin = stdinOverride ?? fs.readFileSync(0, 'utf8');
+    const inferred = inferStdinFileType(rawStdin);
+    const label = `<stdin:${inferred}>`;
+    const result = analyzeWorkflow(rawStdin, {
+      filename: label,
+      policy,
+    });
+    scans.push({ filePath: label, result });
+  }
+
+  if (fileTargets.length > 0) {
+    const files: string[] = [];
+    for (const target of fileTargets) {
+      try {
+        collectWorkflowFiles(target, files);
+      } catch (err) {
+        process.stderr.write(
+          `Error: Cannot scan "${target}": ${err instanceof Error ? err.message : String(err)}\n`,
+        );
+        return 2;
+      }
+    }
+
+    const uniqueFiles = Array.from(new Set(files));
+    if (uniqueFiles.length === 0 && !readStdin) {
       process.stderr.write(
-        `Error: Cannot scan "${target}": ${err instanceof Error ? err.message : String(err)}\n`,
+        `Error: No YAML workflow files found in: ${fileTargets.join(', ')}\n`,
       );
       return 2;
     }
+
+    for (const absPath of uniqueFiles) {
+      const relPath = path.relative(process.cwd(), absPath).replace(/\\/g, '/');
+      const displayPath = relPath && !relPath.startsWith('..') ? relPath : absPath;
+      const rawYaml = fs.readFileSync(absPath, 'utf8');
+      const result = analyzeWorkflow(rawYaml, {
+        filename: displayPath,
+        policy,
+      });
+      scans.push({ filePath: displayPath, result });
+    }
   }
 
-  const uniqueFiles = Array.from(new Set(files));
-  if (uniqueFiles.length === 0) {
+  if (parsed.noIgnores) {
     process.stderr.write(
-      `Error: No YAML workflow files found in: ${parsed.targets.join(', ')}\n`,
+      '[auditor] --no-ignores enabled: inline suppressions bypassed.\n',
     );
-    return 2;
   }
 
-  const scans: FileScanResult[] = uniqueFiles.map((absPath) => {
-    const relPath = path.relative(process.cwd(), absPath).replace(/\\/g, '/');
-    const displayPath = relPath && !relPath.startsWith('..') ? relPath : absPath;
-    const rawYaml = fs.readFileSync(absPath, 'utf8');
-    const result = analyzeWorkflow(rawYaml, {
-      filename: displayPath,
-      policy,
-    });
-    return {
-      filePath: displayPath,
-      result,
-    };
-  });
-
-  const output = formatScanOutput(scans, parsed.format);
+  const output = parsed.diff
+    ? scans
+        .map((s) => {
+          const diff = s.result.patch.unifiedDiff.trim();
+          return diff
+            ? `--- ${s.filePath}\n${diff}`
+            : `# ${s.filePath}: no automatic diff available`;
+        })
+        .join('\n\n')
+    : formatScanOutput(scans, parsed.format);
 
   if (parsed.outputPath) {
     const absOut = path.resolve(parsed.outputPath);

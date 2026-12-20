@@ -1,0 +1,16 @@
+{
+  "name": "BlastYAML",
+  "short_name": "BlastYAML",
+  "description": "Zero-backend GitHub Actions attack path simulator, AST rule engine, and surgical YAML patcher.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "/og-preview.png",
+      "sizes": "1440x900",
+      "type": "image/png"
+    }
+  ]
+}

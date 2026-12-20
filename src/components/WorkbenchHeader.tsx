@@ -1,14 +1,27 @@
 'use client';
 
 import Link from 'next/link';
+import type { BreachPreset2026 } from '@/data/breachPresets2026';
 import type { WorkflowFixture, WorkflowPreset } from '@/presets';
-import type { AnalysisSummary, HardeningPatch } from '@/workers/client';
+import type { AnalysisSummary, HardeningPatch, RulePersona } from '@/workers/client';
 
 export interface WorkbenchHeaderProps {
   presets: WorkflowPreset[];
   v2Fixtures: WorkflowFixture[];
-  activePresetId: WorkflowPreset['id'] | WorkflowFixture['id'] | 'custom';
-  onSelectPreset: (id: WorkflowPreset['id'] | WorkflowFixture['id']) => void;
+  breachPresets2026: readonly BreachPreset2026[];
+  activePresetId:
+    | WorkflowPreset['id']
+    | WorkflowFixture['id']
+    | BreachPreset2026['id']
+    | 'custom';
+  onSelectPreset: (
+    id: WorkflowPreset['id'] | WorkflowFixture['id'] | BreachPreset2026['id'],
+  ) => void;
+  persona: RulePersona;
+  onChangePersona: (persona: RulePersona) => void;
+  offlineLocked: boolean;
+  onToggleOfflineLock: () => void;
+  onOpenCommandPalette: () => void;
   summary: AnalysisSummary | null;
   patch: HardeningPatch | null;
   parseErrorCount?: number;
@@ -38,8 +51,14 @@ const BLAST_BADGE_STYLES: Record<AnalysisSummary['blastRadius'], string> = {
 export function WorkbenchHeader({
   presets,
   v2Fixtures,
+  breachPresets2026,
   activePresetId,
   onSelectPreset,
+  persona,
+  onChangePersona,
+  offlineLocked,
+  onToggleOfflineLock,
+  onOpenCommandPalette,
   summary,
   patch,
   parseErrorCount = 0,
@@ -112,7 +131,12 @@ export function WorkbenchHeader({
             onChange={(e) => {
               const val = e.target.value;
               if (val !== 'custom') {
-                onSelectPreset(val as WorkflowPreset['id'] | WorkflowFixture['id']);
+                onSelectPreset(
+                  val as
+                    | WorkflowPreset['id']
+                    | WorkflowFixture['id']
+                    | BreachPreset2026['id'],
+                );
               }
             }}
             className="h-8 w-full max-w-[210px] truncate border border-zinc-800 bg-[#111113] px-2 font-mono text-xs text-zinc-100 outline-none transition-colors duration-150 hover:border-zinc-700 focus:border-zinc-500 xl:max-w-[230px] 2xl:max-w-[300px]"
@@ -131,6 +155,13 @@ export function WorkbenchHeader({
               {v2Fixtures.map((fixture) => (
                 <option key={fixture.id} value={fixture.id}>
                   {fixture.name}: {fixture.tagline}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="2026 Real-World Breaches">
+              {breachPresets2026.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name}: {preset.tagline}
                 </option>
               ))}
             </optgroup>
@@ -177,6 +208,57 @@ export function WorkbenchHeader({
             {durationMs.toFixed(1)}ms
           </span>
         )}
+
+        {/* Persona Toggle (Standard | Strict | Auditor) */}
+        <div
+          role="group"
+          aria-label="Rule persona selector"
+          className="flex h-8 shrink-0 items-center border border-zinc-800 bg-[#111113] font-mono text-[10px] uppercase"
+        >
+          {(['standard', 'strict', 'auditor'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => onChangePersona(p)}
+              className={`h-full px-1.5 transition-colors ${
+                persona === p
+                  ? 'bg-zinc-200 font-semibold text-zinc-950'
+                  : 'text-zinc-400 hover:text-zinc-100'
+              }`}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+
+        {/* 100% Offline / Air-Gapped Lock */}
+        <button
+          type="button"
+          aria-pressed={offlineLocked}
+          onClick={onToggleOfflineLock}
+          title={
+            offlineLocked
+              ? 'Air-Gapped Offline Lock ACTIVE (outbound fetch blocked)'
+              : 'Enable 100% Offline / Air-Gapped Lock'
+          }
+          className={`h-8 shrink-0 whitespace-nowrap border px-2 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+            offlineLocked
+              ? 'border-emerald-500/70 bg-emerald-950/60 text-emerald-300'
+              : 'border-zinc-800 bg-[#111113] text-zinc-400 hover:border-zinc-600 hover:text-zinc-100'
+          }`}
+        >
+          {offlineLocked ? 'LOCKED' : 'OFFLINE'}
+        </button>
+
+        {/* Ctrl+K Command Palette */}
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          title="Open Command Palette (Ctrl+K / Cmd+K)"
+          className="h-8 shrink-0 whitespace-nowrap border border-zinc-800 bg-[#111113] px-2 font-mono text-[10px] uppercase tracking-wider text-zinc-300 transition-colors hover:border-zinc-600 hover:bg-zinc-900"
+        >
+          Ctrl+K
+        </button>
 
         {/* GitHub Loader */}
         <button
