@@ -733,6 +733,7 @@ export function BlastWorkbench() {
         open={githubModalOpen}
         onClose={() => setGithubModalOpen(false)}
         onLoadYaml={handleLoadFromGitHub}
+        offlineGuard={offlineGuard}
       />
 
       <PolicyPackModal

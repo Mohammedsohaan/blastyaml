@@ -116,17 +116,17 @@ test.describe('BlastYAML v2 Features E2E', () => {
 
     // 404 state
     mode = '404';
-    await dialog.getByRole('button', { name: 'Load Workflow' }).click();
+    await dialog.getByRole('button', { name: 'Load File' }).click();
     await expect(dialog.getByText(/404/)).toBeVisible({ timeout: 5_000 });
 
     // 429 rate-limit state
     mode = '429';
-    await dialog.getByRole('button', { name: 'Load Workflow' }).click();
+    await dialog.getByRole('button', { name: 'Load File' }).click();
     await expect(dialog.getByText(/rate limit/i)).toBeVisible({ timeout: 5_000 });
 
     // Success state
     mode = 'ok';
-    await dialog.getByRole('button', { name: 'Load Workflow' }).click();
+    await dialog.getByRole('button', { name: 'Load File' }).click();
     await expect(
       page.getByText('Loaded workflow from GitHub: acme/demo/.github/workflows/ci.yml'),
     ).toBeVisible({ timeout: 10_000 });

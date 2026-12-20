@@ -1,13 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createDefaultPolicyPack,
+  createOfflineLockGuard,
   type AnalysisSummary,
   type Finding,
   type HardeningPatch,
 } from '@/workers/client';
 import {
+  discoverGitHubYamlFiles,
   fetchGitHubWorkflow,
+  isDirectGitHubFileInput,
   normalizeGitHubWorkflowUrl,
+  parseGitHubRepoOnlyInput,
 } from '../githubLoader';
 import {
   buildPrReviewMarkdown,
@@ -117,6 +121,129 @@ describe('Wave 2 utilities', () => {
         .mockResolvedValue(new Response('name: CI\non: push\n', { status: 200 }));
       const ok = await fetchGitHubWorkflow('acme/repo', undefined, 'main', mockOk);
       expect(ok.yaml).toContain('name: CI');
+    });
+
+    it('strips trailing .git and slashes and detects direct vs repo-only input', () => {
+      expect(parseGitHubRepoOnlyInput('https://github.com/acme/demo.git/')).toEqual({
+        owner: 'acme',
+        repo: 'demo',
+      });
+      expect(parseGitHubRepoOnlyInput('acme/demo.git/')).toEqual({
+        owner: 'acme',
+        repo: 'demo',
+      });
+      expect(isDirectGitHubFileInput('https://github.com/acme/demo/blob/main/ci.yml')).toBe(
+        true,
+      );
+      expect(isDirectGitHubFileInput('https://github.com/acme/demo.git')).toBe(false);
+    });
+
+    it('discovers, ignores noise, sorts YAML files, and surfaces truncation notices', async () => {
+      const mockFetch = vi.fn().mockImplementation((url: string) => {
+        if (url === 'https://api.github.com/repos/acme/demo') {
+          return Promise.resolve(
+            new Response(JSON.stringify({ default_branch: 'trunk' }), { status: 200 }),
+          );
+        }
+        if (
+          url ===
+          'https://api.github.com/repos/acme/demo/git/trees/trunk?recursive=1'
+        ) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                truncated: true,
+                tree: [
+                  { path: 'node_modules/pkg/config.yml', type: 'blob' },
+                  { path: 'vendor/lib/test.yaml', type: 'blob' },
+                  { path: 'pnpm-lock.yaml', type: 'blob' },
+                  { path: 'docker-compose.yml', type: 'blob' },
+                  { path: 'action.yml', type: 'blob' },
+                  { path: '.github/workflows/z-deploy.yml', type: 'blob' },
+                  { path: '.github/workflows/a-ci.yml', type: 'blob' },
+                  { path: 'docs', type: 'tree' },
+                ],
+              }),
+              { status: 200 },
+            ),
+          );
+        }
+        return Promise.resolve(new Response('', { status: 404 }));
+      });
+
+      const res = await discoverGitHubYamlFiles('https://github.com/acme/demo.git/', {
+        fetchImpl: mockFetch,
+      });
+      expect(res.defaultBranch).toBe('trunk');
+      expect(res.truncated).toBe(true);
+      expect(res.notice).toMatch(/truncated/i);
+      expect(res.files.map((f) => `${f.kind}:${f.path}`)).toEqual([
+        'workflow:.github/workflows/a-ci.yml',
+        'workflow:.github/workflows/z-deploy.yml',
+        'action:action.yml',
+        'other:docker-compose.yml',
+      ]);
+    });
+
+    it('reports empty repo clearly and handles 403/429 rate-limit fallback', async () => {
+      const emptyFetch = vi.fn().mockImplementation((url: string) => {
+        if (url.endsWith('/repos/acme/empty')) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ default_branch: 'main' }), { status: 200 }),
+          );
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              truncated: false,
+              tree: [{ path: 'README.md', type: 'blob' }],
+            }),
+            { status: 200 },
+          ),
+        );
+      });
+      await expect(
+        discoverGitHubYamlFiles('acme/empty', { fetchImpl: emptyFetch }),
+      ).rejects.toThrow(/No workflow or YAML files found in this public repository/i);
+
+      const rateLimitFallback = vi.fn().mockImplementation((url: string) => {
+        if (url.startsWith('https://api.github.com/')) {
+          return Promise.resolve(new Response('', { status: 403 }));
+        }
+        if (url.endsWith('/main/.github/workflows/ci.yml')) {
+          return Promise.resolve(new Response('name: CI\non: push\n', { status: 200 }));
+        }
+        return Promise.resolve(new Response('', { status: 404 }));
+      });
+      const fb = await discoverGitHubYamlFiles('acme/limited', {
+        fetchImpl: rateLimitFallback,
+      });
+      expect(fb.rateLimitedFallback).toBe(true);
+      expect(fb.files[0].path).toBe('.github/workflows/ci.yml');
+
+      const rateLimitAllFail = vi.fn().mockImplementation((url: string) => {
+        if (url.startsWith('https://api.github.com/')) {
+          return Promise.resolve(new Response('', { status: 429 }));
+        }
+        return Promise.resolve(new Response('', { status: 404 }));
+      });
+      await expect(
+        discoverGitHubYamlFiles('acme/limited', { fetchImpl: rateLimitAllFail }),
+      ).rejects.toThrow(/Paste a direct file URL/i);
+    });
+
+    it('blocks outbound GitHub discovery and fetch when Offline Lock is enabled', async () => {
+      const guard = createOfflineLockGuard(true);
+      const mockFetch = vi.fn();
+      const guardedFetch = guard.wrapFetch(mockFetch);
+
+      await expect(
+        discoverGitHubYamlFiles('acme/demo', { fetchImpl: guardedFetch }),
+      ).rejects.toThrow(/offline/i);
+      await expect(
+        fetchGitHubWorkflow('acme/demo', undefined, 'main', guardedFetch),
+      ).rejects.toThrow(/offline/i);
+      expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 
