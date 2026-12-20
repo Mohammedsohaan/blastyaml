@@ -18,7 +18,7 @@ import {
 } from './core';
 
 const MAX_YAML_FILE_BYTES = 5 * 1024 * 1024;
-const CLI_VERSION = '2.0.0';
+const CLI_VERSION = '3.0.1';
 
 export interface JsonRpcRequest {
   jsonrpc?: string;
