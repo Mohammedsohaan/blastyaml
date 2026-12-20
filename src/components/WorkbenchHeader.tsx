@@ -345,6 +345,7 @@ export function WorkbenchHeader({
         {/* Navigation to /workflow */}
         <Link
           href="/workflow"
+          prefetch={false}
           className="flex h-8 shrink-0 items-center whitespace-nowrap border border-zinc-800 bg-[#09090b] px-2 font-mono text-[11px] uppercase tracking-wider text-zinc-400 transition-colors duration-150 hover:border-zinc-600 hover:text-zinc-100"
         >
           /workflow

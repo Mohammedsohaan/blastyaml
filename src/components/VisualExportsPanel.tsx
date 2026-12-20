@@ -266,9 +266,10 @@ export function VisualExportsPanel({
                 className="w-full max-w-[320px] shrink-0 overflow-hidden border border-[#27272a] bg-[#09090b]"
                 // SVG is deterministically generated with escapeXml from local metrics
                 dangerouslySetInnerHTML={{
-                  __html: shareSvg
-                    .replace('width="1200"', 'width="100%"')
-                    .replace('height="630"', 'height="auto"'),
+                  __html: shareSvg.replace(
+                    'width="1200" height="630"',
+                    'style="width:100%;height:auto;display:block"',
+                  ),
                 }}
               />
               <div className="flex flex-col gap-2">
